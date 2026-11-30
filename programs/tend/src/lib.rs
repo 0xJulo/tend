@@ -15,11 +15,21 @@ declare_id!("7NW4YgCrjiG15JzKg27jp4JgVL5WpAatTzZ9QTqFp5r7");
 pub mod tend {
     use super::*;
 
-    pub fn initialize(ctx: Context<Initialize>) -> Result<()> {
-        crate::instructions::initialize::handle_initialize(ctx)
-    }
-
-    pub fn increment(ctx: Context<Increment>) -> Result<()> {
-        crate::instructions::increment::handle_increment(ctx)
+    pub fn initialize_config(
+        ctx: Context<InitializeConfig>,
+        cooldown: i64,
+        treasury: Pubkey,
+        deposit_fee_bps: u16,
+        performance_fee_bps: u16,
+        treasury_perf_share_bps: u16,
+    ) -> Result<()> {
+        ctx.accounts.handle_initialize_config(
+            cooldown,
+            treasury,
+            deposit_fee_bps,
+            performance_fee_bps,
+            treasury_perf_share_bps,
+            &ctx.bumps,
+        )
     }
 }
