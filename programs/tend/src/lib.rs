@@ -32,4 +32,8 @@ pub mod tend {
             &ctx.bumps,
         )
     }
+
+    pub fn approve_asset(ctx: Context<ApproveAsset>) -> Result<()> {
+        ctx.accounts.approve_asset(&ctx.bumps)
+    }
 }
