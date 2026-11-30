@@ -36,4 +36,8 @@ pub mod tend {
     pub fn approve_asset(ctx: Context<ApproveAsset>) -> Result<()> {
         ctx.accounts.approve_asset(&ctx.bumps)
     }
+
+    pub fn set_price(ctx: Context<SetPrice>, price: u64) -> Result<()> {
+        ctx.accounts.set_price(price, &ctx.bumps)
+    }
 }
