@@ -44,4 +44,23 @@ pub mod tend {
     pub fn remove_asset(ctx: Context<RemoveAsset>) -> Result<()> {
         ctx.accounts.remove_asset()
     }
+
+    pub fn update_config(
+        ctx: Context<UpdateConfig>,
+        new_admin: Option<Pubkey>,
+        new_cooldown: Option<i64>,
+        new_treasury: Option<Pubkey>,
+        new_deposit_fee_bps: Option<u16>,
+        new_performance_fee_bps: Option<u16>,
+        new_treasury_perf_share_bps: Option<u16>,
+    ) -> Result<()> {
+        ctx.accounts.update_config(
+            new_admin,
+            new_cooldown,
+            new_treasury,
+            new_deposit_fee_bps,
+            new_performance_fee_bps,
+            new_treasury_perf_share_bps,
+        )
+    }
 }
