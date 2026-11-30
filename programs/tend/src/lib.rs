@@ -40,4 +40,8 @@ pub mod tend {
     pub fn set_price(ctx: Context<SetPrice>, price: u64) -> Result<()> {
         ctx.accounts.set_price(price, &ctx.bumps)
     }
+
+    pub fn remove_asset(ctx: Context<RemoveAsset>) -> Result<()> {
+        ctx.accounts.remove_asset()
+    }
 }
