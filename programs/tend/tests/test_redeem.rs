@@ -9,8 +9,8 @@ use anchor_lang::{
     InstructionData, ToAccountMetas,
 };
 use common::{
-    approved_asset_pda, assert_tend_error, config_pda, price_feed_pda, reserve_pda, share_mint_pda,
-    spl_ata, token_2022_ata, user_position_pda, TestEnv,
+    approved_asset_pda, assert_tend_error, config_pda, price_feed_pda, reserve_pda,
+    set_cu_limit_ix, share_mint_pda, spl_ata, token_2022_ata, user_position_pda, TestEnv,
 };
 use solana_keypair::Keypair;
 use solana_signer::Signer;
@@ -315,7 +315,7 @@ fn req_26_51_52_redeem_tokens_creates_atas_and_sends_pro_rata() {
     let pos_key = user_position_pda(&fx.vault, &alice.pubkey());
     let ix = fx.redeem_tokens_ix(alice.pubkey(), Some(pos_key), 100_000_000);
     fx.env
-        .send_ix(ix, &alice, &[&alice])
+        .send_ixs(&[set_cu_limit_ix(400_000), ix], &alice, &[&alice])
         .expect("redeem_tokens should succeed");
 
     // Then: all 4 user ATAs were auto-created and hold floor(25_000_000 * 96_666_666 / 100_000_000) = 24_166_666
@@ -375,7 +375,7 @@ fn req_53_oq2_creator_and_treasury_redeem_fee_exempt_without_user_position() {
     // When: Treasury redeems all fee shares for TOKENS with user_position = None (`dup` on treasury_shares)
     let treasury_ix = fx.redeem_tokens_ix(treasury.pubkey(), None, treasury_bal);
     fx.env
-        .send_ix(treasury_ix, &treasury, &[&treasury])
+        .send_ixs(&[set_cu_limit_ix(400_000), treasury_ix], &treasury, &[&treasury])
         .expect("treasury fee-exempt redeem_tokens should succeed");
 
     // Then: 0 fee shares minted to creator, total share supply is now 0, and treasury received all remaining vault tokens

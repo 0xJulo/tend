@@ -18,8 +18,8 @@ use anchor_spl::token_2022::spl_token_2022::{
     state::Mint as Token2022Mint,
 };
 use common::{
-    approved_asset_pda, assert_tend_error, config_pda, share_mint_pda, spl_ata, token_2022_ata,
-    vault_pda, TestEnv,
+    approved_asset_pda, assert_tend_error, config_pda, set_cu_limit_ix, share_mint_pda, spl_ata,
+    token_2022_ata, vault_pda, TestEnv,
 };
 use solana_signer::Signer;
 use tend::{
@@ -91,7 +91,7 @@ fn req_07_45_create_vault() {
 
     // When: the creator creates vault #1 weighted 40/30/20/10
     let ix = create_vault_ix(creator.pubkey(), treasury, usdc_mint, 1, weights, &mints);
-    env.send_ix(ix, &creator, &[&creator])
+    env.send_ixs(&[set_cu_limit_ix(400_000), ix], &creator, &[&creator])
         .expect("create_vault should succeed");
 
     // Then: Vault records creator, mints, weights, and last_rebalance == creation time
@@ -296,7 +296,8 @@ fn req_48_share_mint_extensions_and_non_transferable() {
         [2_500, 2_500, 2_500, 2_500],
         &mints,
     );
-    env.send_ix(ix, &creator, &[&creator]).unwrap();
+    env.send_ixs(&[set_cu_limit_ix(400_000), ix], &creator, &[&creator])
+        .unwrap();
 
     let vault_key = vault_pda(&creator.pubkey(), 1);
     let share_mint_key = share_mint_pda(&vault_key);
@@ -372,7 +373,7 @@ fn oq2_create_vault_when_creator_is_treasury() {
         [2_500, 2_500, 2_500, 2_500],
         &mints,
     );
-    env.send_ix(ix, &treasury, &[&treasury])
+    env.send_ixs(&[set_cu_limit_ix(400_000), ix], &treasury, &[&treasury])
         .expect("create_vault should succeed when creator == treasury (dup + create_idempotent)");
 
     // Then: vault and single shared Token-2022 share ATA exist cleanly

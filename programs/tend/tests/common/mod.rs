@@ -327,7 +327,8 @@ impl TestEnv {
             &tend::instruction::CreateVault { vault_id, weights }.data(),
             accounts,
         );
-        self.send_ix(ix, creator, &[creator])
+        // Request 400k CUs since create_vault initializes a Token-2022 mint + 6 ATAs in one tx.
+        self.send_ixs(&[set_cu_limit_ix(400_000), ix], creator, &[creator])
             .expect("create_vault should succeed");
         vault
     }
@@ -397,4 +398,16 @@ pub fn spl_ata(owner: &Pubkey, mint: &Pubkey) -> Pubkey {
 
 pub fn token_2022_ata(owner: &Pubkey, mint: &Pubkey) -> Pubkey {
     get_associated_token_address_with_program_id(owner, mint, &anchor_spl::token_2022::ID)
+}
+
+/// Build a `ComputeBudget::SetComputeUnitLimit` instruction for multi-ATA transactions.
+pub fn set_cu_limit_ix(units: u32) -> Instruction {
+    let mut data = Vec::with_capacity(5);
+    data.push(2u8); // SetComputeUnitLimit discriminant
+    data.extend_from_slice(&units.to_le_bytes());
+    Instruction::new_with_bytes(
+        "ComputeBudget111111111111111111111111111111".parse().unwrap(),
+        &data,
+        vec![],
+    )
 }

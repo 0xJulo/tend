@@ -122,4 +122,10 @@ pub mod tend {
     ) -> Result<()> {
         ctx.accounts.redeem_tokens(shares, ctx.remaining_accounts)
     }
+
+    pub fn settle_position<'info>(
+        ctx: Context<'info, SettlePosition<'info>>,
+    ) -> Result<()> {
+        ctx.accounts.settle_position(ctx.remaining_accounts)
+    }
 }

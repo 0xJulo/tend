@@ -104,23 +104,19 @@ impl<'info> CreateVault<'info> {
                 self.usdc_mint.key(),
                 TendError::AssetNotApproved
             );
-            // This checks to see if an asset is in the
-            // approved list. 
-            let (expected_approved_asset_pda, _) = Pubkey::find_program_address(
-                &[ASSET_SEED, mint_info.key().as_ref()],
+            // Deserialize ApprovedAsset first, then verify its PDA in 1 hash using the stored bump.
+            let approved_asset = Account::<ApprovedAsset>::try_from(approved_asset_info)
+                .map_err(|_| error!(TendError::AssetNotApproved))?;
+            let expected_approved_asset_pda = Pubkey::create_program_address(
+                &[ASSET_SEED, mint_info.key().as_ref(), &[approved_asset.bump]],
                 &crate::ID,
-            );
-            // This confirms if the caller passed the
-            // right address for the allowed asset. 
+            )
+            .map_err(|_| error!(TendError::AssetNotApproved))?;
             require_keys_eq!(
                 approved_asset_info.key(),
                 expected_approved_asset_pda,
                 TendError::AssetNotApproved
             );
-            // For each asset, check to see if it is active
-            // and can be used in a vault. 
-            let approved_asset = Account::<ApprovedAsset>::try_from(approved_asset_info)
-                .map_err(|_| error!(TendError::AssetNotApproved))?;
             require!(approved_asset.active, TendError::AssetNotApproved);
             // Check that the user has not passed in the same asset twice.
             require!(

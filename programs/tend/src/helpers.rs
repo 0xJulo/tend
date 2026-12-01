@@ -30,15 +30,18 @@ pub fn validate_asset_and_vault_ata<'info>(
     price_feed_info: &'info AccountInfo<'info>,
     vault_ata_info: &'info AccountInfo<'info>,
 ) -> Result<ValidatedAsset> {
-    let (expected_asset_pda, _) =
-        Pubkey::find_program_address(&[ASSET_SEED, mint.as_ref()], &crate::ID);
+    let approved_asset = Account::<ApprovedAsset>::try_from(approved_asset_info)
+        .map_err(|_| error!(TendError::InvalidAssetAccount))?;
+    let expected_asset_pda = Pubkey::create_program_address(
+        &[ASSET_SEED, mint.as_ref(), &[approved_asset.bump]],
+        &crate::ID,
+    )
+    .map_err(|_| error!(TendError::InvalidAssetAccount))?;
     require_keys_eq!(
         approved_asset_info.key(),
         expected_asset_pda,
         TendError::InvalidAssetAccount
     );
-    let approved_asset = Account::<ApprovedAsset>::try_from(approved_asset_info)
-        .map_err(|_| error!(TendError::InvalidAssetAccount))?;
 
     require_keys_eq!(
         price_feed_info.key(),
