@@ -1,7 +1,7 @@
 #![allow(dead_code)]
 
 use anchor_lang::{
-    prelude::Pubkey,
+    prelude::{Clock, Pubkey},
     solana_program::{
         instruction::{AccountMeta, Instruction},
         program_pack::Pack,
@@ -10,8 +10,15 @@ use anchor_lang::{
     AccountDeserialize, InstructionData, ToAccountMetas,
 };
 use anchor_spl::{
-    associated_token::get_associated_token_address_with_program_id,
+    associated_token::{
+        get_associated_token_address_with_program_id,
+        spl_associated_token_account::instruction::create_associated_token_account_idempotent,
+    },
     token::spl_token,
+    token_2022::spl_token_2022::{
+        extension::StateWithExtensions,
+        state::{Account as Token2022Account, Mint as Token2022Mint},
+    },
 };
 use litesvm::{types::TransactionResult, LiteSVM};
 use solana_keypair::Keypair;
@@ -19,7 +26,9 @@ use solana_message::{Message, VersionedMessage};
 use solana_signer::Signer;
 use solana_transaction::versioned::VersionedTransaction;
 use tend::{
-    constants::{ASSET_SEED, CONFIG_SEED, PRICE_SEED, SHARES_SEED, VAULT_SEED},
+    constants::{
+        ASSET_SEED, CONFIG_SEED, POSITION_SEED, PRICE_SEED, RESERVE_SEED, SHARES_SEED, VAULT_SEED,
+    },
     error::TendError,
 };
 
@@ -184,6 +193,151 @@ impl TestEnv {
         T::try_deserialize(&mut data)
             .unwrap_or_else(|e| panic!("Failed to deserialize account {pubkey}: {e}"))
     }
+
+    /// Create an SPL Token ATA for `owner` and `mint` (idempotent; safe for PDAs like `reserve`).
+    pub fn create_spl_ata(&mut self, owner: &Pubkey, mint: &Pubkey) -> Pubkey {
+        let admin = self.admin.insecure_clone();
+        let ix = create_associated_token_account_idempotent(
+            &admin.pubkey(),
+            owner,
+            mint,
+            &anchor_spl::token::ID,
+        );
+        self.send_ix(ix, &admin, &[&admin])
+            .expect("create_spl_ata should succeed");
+        spl_ata(owner, mint)
+    }
+
+    /// Mint `amount` SPL tokens to `dest_ata` using `self.admin` as mint authority.
+    pub fn mint_spl_tokens(&mut self, mint: &Pubkey, dest_ata: &Pubkey, amount: u64) {
+        let admin = self.admin.insecure_clone();
+        let ix = spl_token::instruction::mint_to(
+            &anchor_spl::token::ID,
+            mint,
+            dest_ata,
+            &admin.pubkey(),
+            &[],
+            amount,
+        )
+        .unwrap();
+        self.send_ix(ix, &admin, &[&admin])
+            .expect("mint_spl_tokens should succeed");
+    }
+
+    /// Create an SPL ATA for `owner` (if needed) and mint `amount` tokens into it.
+    pub fn fund_spl(&mut self, owner: &Pubkey, mint: &Pubkey, amount: u64) -> Pubkey {
+        let ata = self.create_spl_ata(owner, mint);
+        if amount > 0 {
+            self.mint_spl_tokens(mint, &ata, amount);
+        }
+        ata
+    }
+
+    /// Read the token balance of a classic SPL Token account.
+    pub fn spl_balance(&self, ata: &Pubkey) -> u64 {
+        let account = self
+            .svm
+            .get_account(ata)
+            .unwrap_or_else(|| panic!("SPL ATA {ata} not found"));
+        spl_token::state::Account::unpack(&account.data)
+            .expect("valid SPL token account")
+            .amount
+    }
+
+    /// Read the token balance of a Token-2022 account (handles TLV extension bytes).
+    pub fn token_2022_balance(&self, ata: &Pubkey) -> u64 {
+        let account = self
+            .svm
+            .get_account(ata)
+            .unwrap_or_else(|| panic!("Token-2022 ATA {ata} not found"));
+        StateWithExtensions::<Token2022Account>::unpack(&account.data)
+            .expect("valid Token-2022 account")
+            .base
+            .amount
+    }
+
+    /// Read the total supply of a Token-2022 mint (handles TLV extension bytes).
+    pub fn token_2022_supply(&self, mint: &Pubkey) -> u64 {
+        let account = self
+            .svm
+            .get_account(mint)
+            .unwrap_or_else(|| panic!("Token-2022 mint {mint} not found"));
+        StateWithExtensions::<Token2022Mint>::unpack(&account.data)
+            .expect("valid Token-2022 mint")
+            .base
+            .supply
+    }
+
+    /// Set or update the `MockPrice` feed for `mint` via `IX-08` as `self.admin`.
+    pub fn set_price(&mut self, mint: Pubkey, price: u64) {
+        let admin = self.admin.insecure_clone();
+        let ix = Instruction::new_with_bytes(
+            tend::id(),
+            &tend::instruction::SetPrice { price }.data(),
+            tend::accounts::SetPrice {
+                admin: admin.pubkey(),
+                config: config_pda(),
+                mint,
+                price_feed: price_feed_pda(&mint),
+                system_program: system_program::ID,
+            }
+            .to_account_metas(None),
+        );
+        self.send_ix(ix, &admin, &[&admin])
+            .expect("set_price should succeed");
+    }
+
+    /// Create a Creator 4 vault via `IX-03` and return its `vault` PDA address.
+    pub fn create_vault(
+        &mut self,
+        creator: &Keypair,
+        usdc_mint: Pubkey,
+        vault_id: u64,
+        weights: [u16; 4],
+        asset_mints: &[Pubkey; 4],
+    ) -> Pubkey {
+        let vault = vault_pda(&creator.pubkey(), vault_id);
+        let share_mint = share_mint_pda(&vault);
+        let treasury = self.treasury.pubkey();
+
+        let mut accounts = tend::accounts::CreateVault {
+            creator: creator.pubkey(),
+            config: config_pda(),
+            treasury,
+            vault,
+            share_mint,
+            creator_shares: token_2022_ata(&creator.pubkey(), &share_mint),
+            treasury_shares: token_2022_ata(&treasury, &share_mint),
+            usdc_mint,
+            token_program: anchor_spl::token::ID,
+            token_2022_program: anchor_spl::token_2022::ID,
+            associated_token_program: anchor_spl::associated_token::ID,
+            system_program: system_program::ID,
+        }
+        .to_account_metas(None);
+
+        for mint in asset_mints {
+            accounts.push(AccountMeta::new_readonly(*mint, false));
+            accounts.push(AccountMeta::new_readonly(approved_asset_pda(mint), false));
+            accounts.push(AccountMeta::new(spl_ata(&vault, mint), false));
+        }
+
+        let ix = Instruction::new_with_bytes(
+            tend::id(),
+            &tend::instruction::CreateVault { vault_id, weights }.data(),
+            accounts,
+        );
+        self.send_ix(ix, creator, &[creator])
+            .expect("create_vault should succeed");
+        vault
+    }
+
+    /// Advance LiteSVM's on-chain `Clock` sysvar by `delta_seconds`.
+    pub fn warp_clock(&mut self, delta_seconds: i64) {
+        let mut clock: Clock = self.svm.get_sysvar();
+        clock.unix_timestamp += delta_seconds;
+        self.svm.set_sysvar(&clock);
+    }
 }
 
 /// Assert that a transaction failed with the exact expected `TendError` code (6000+).
@@ -227,6 +381,14 @@ pub fn vault_pda(creator: &Pubkey, vault_id: u64) -> Pubkey {
 
 pub fn share_mint_pda(vault: &Pubkey) -> Pubkey {
     Pubkey::find_program_address(&[SHARES_SEED, vault.as_ref()], &tend::id()).0
+}
+
+pub fn reserve_pda() -> Pubkey {
+    Pubkey::find_program_address(&[RESERVE_SEED], &tend::id()).0
+}
+
+pub fn user_position_pda(vault: &Pubkey, user: &Pubkey) -> Pubkey {
+    Pubkey::find_program_address(&[POSITION_SEED, vault.as_ref(), user.as_ref()], &tend::id()).0
 }
 
 pub fn spl_ata(owner: &Pubkey, mint: &Pubkey) -> Pubkey {
