@@ -115,4 +115,11 @@ pub mod tend {
             &ctx.bumps,
         )
     }
+
+    pub fn redeem_tokens<'info>(
+        ctx: Context<'info, RedeemTokens<'info>>,
+        shares: u64,
+    ) -> Result<()> {
+        ctx.accounts.redeem_tokens(shares, ctx.remaining_accounts)
+    }
 }
