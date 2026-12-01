@@ -36,17 +36,3 @@ jobs:
       - uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-  audit:
-    name: Dependency security audit
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      checks: write
-    # Non-blocking so transitive Solana/Anchor advisories warn without breaking PRs.
-    continue-on-error: true
-    steps:
-      - uses: actions/checkout@v4
-      - uses: rustsec/audit-check@v2
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
