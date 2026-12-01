@@ -63,4 +63,17 @@ pub mod tend {
             new_treasury_perf_share_bps,
         )
     }
+
+    pub fn create_vault<'info>(
+        ctx: Context<'info, CreateVault<'info>>,
+        vault_id: u64,
+        weights: [u16; 4],
+    ) -> Result<()> {
+        ctx.accounts.create_vault(
+            vault_id,
+            weights,
+            ctx.remaining_accounts,
+            &ctx.bumps,
+        )
+    }
 }
