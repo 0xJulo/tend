@@ -78,4 +78,17 @@ pub mod tend {
             &ctx.bumps,
         )
     }
+
+    pub fn deposit<'info>(
+        ctx: Context<'info, Deposit<'info>>,
+        amount: u64,
+        min_shares_out: u64,
+    ) -> Result<()> {
+        ctx.accounts.deposit(
+            amount,
+            min_shares_out,
+            ctx.remaining_accounts,
+            &ctx.bumps,
+        )
+    }
 }
