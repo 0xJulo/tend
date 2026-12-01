@@ -9,14 +9,17 @@ use anchor_lang::{
     },
     AccountDeserialize, InstructionData, ToAccountMetas,
 };
-use anchor_spl::token::spl_token;
+use anchor_spl::{
+    associated_token::get_associated_token_address_with_program_id,
+    token::spl_token,
+};
 use litesvm::{types::TransactionResult, LiteSVM};
 use solana_keypair::Keypair;
 use solana_message::{Message, VersionedMessage};
 use solana_signer::Signer;
 use solana_transaction::versioned::VersionedTransaction;
 use tend::{
-    constants::{ASSET_SEED, CONFIG_SEED, PRICE_SEED},
+    constants::{ASSET_SEED, CONFIG_SEED, PRICE_SEED, SHARES_SEED, VAULT_SEED},
     error::TendError,
 };
 
@@ -151,6 +154,26 @@ impl TestEnv {
             .expect("init_default_config should succeed");
     }
 
+    /// Approve an SPL mint via `IX-02` as `self.admin`.
+    pub fn approve_asset(&mut self, mint: Pubkey) {
+        let admin = self.admin.insecure_clone();
+        let ix = Instruction::new_with_bytes(
+            tend::id(),
+            &tend::instruction::ApproveAsset {}.data(),
+            tend::accounts::ApproveAsset {
+                admin: admin.pubkey(),
+                config: config_pda(),
+                mint,
+                price_feed: price_feed_pda(&mint),
+                approved_asset: approved_asset_pda(&mint),
+                system_program: system_program::ID,
+            }
+            .to_account_metas(None),
+        );
+        self.send_ix(ix, &admin, &[&admin])
+            .expect("approve_asset should succeed");
+    }
+
     /// Fetch an on-chain account from LiteSVM and deserialize it into an Anchor struct.
     pub fn fetch_account<T: AccountDeserialize>(&self, pubkey: &Pubkey) -> T {
         let account = self
@@ -192,4 +215,24 @@ pub fn approved_asset_pda(mint: &Pubkey) -> Pubkey {
 
 pub fn price_feed_pda(mint: &Pubkey) -> Pubkey {
     Pubkey::find_program_address(&[PRICE_SEED, mint.as_ref()], &tend::id()).0
+}
+
+pub fn vault_pda(creator: &Pubkey, vault_id: u64) -> Pubkey {
+    Pubkey::find_program_address(
+        &[VAULT_SEED, creator.as_ref(), &vault_id.to_le_bytes()],
+        &tend::id(),
+    )
+    .0
+}
+
+pub fn share_mint_pda(vault: &Pubkey) -> Pubkey {
+    Pubkey::find_program_address(&[SHARES_SEED, vault.as_ref()], &tend::id()).0
+}
+
+pub fn spl_ata(owner: &Pubkey, mint: &Pubkey) -> Pubkey {
+    get_associated_token_address_with_program_id(owner, mint, &anchor_spl::token::ID)
+}
+
+pub fn token_2022_ata(owner: &Pubkey, mint: &Pubkey) -> Pubkey {
+    get_associated_token_address_with_program_id(owner, mint, &anchor_spl::token_2022::ID)
 }
