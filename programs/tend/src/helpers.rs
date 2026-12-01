@@ -1,0 +1,153 @@
+use anchor_lang::prelude::*;
+use anchor_spl::{
+    associated_token::get_associated_token_address,
+    token::TokenAccount,
+};
+
+use crate::{
+    constants::ASSET_SEED,
+    error::TendError,
+    math::{asset_value_ceil, asset_value_floor},
+    state::{ApprovedAsset, MockPrice, Vault},
+};
+
+/// Verified metadata, live price, and balances for one vault asset.
+#[derive(Clone, Copy, Debug)]
+pub struct ValidatedAsset {
+    pub mint: Pubkey,
+    pub decimals: u8,
+    pub price: u64,
+    pub vault_balance: u64,
+    pub reserve_balance: u64,
+}
+
+/// Verifies `approved_asset`, `price_feed` (matching & non-zero), and `vault_ata` for one vault asset.
+pub fn validate_asset_and_vault_ata<'info>(
+    mint: Pubkey,
+    vault_key: Pubkey,
+    approved_asset_info: &'info AccountInfo<'info>,
+    price_feed_info: &'info AccountInfo<'info>,
+    vault_ata_info: &'info AccountInfo<'info>,
+) -> Result<ValidatedAsset> {
+    let (expected_asset_pda, _) =
+        Pubkey::find_program_address(&[ASSET_SEED, mint.as_ref()], &crate::ID);
+    require_keys_eq!(
+        approved_asset_info.key(),
+        expected_asset_pda,
+        TendError::InvalidAssetAccount
+    );
+    let approved_asset = Account::<ApprovedAsset>::try_from(approved_asset_info)
+        .map_err(|_| error!(TendError::InvalidAssetAccount))?;
+
+    require_keys_eq!(
+        price_feed_info.key(),
+        approved_asset.price_feed,
+        TendError::InvalidPriceFeed
+    );
+    let price_feed = Account::<MockPrice>::try_from(price_feed_info)
+        .map_err(|_| error!(TendError::InvalidPriceFeed))?;
+    require!(price_feed.price > 0, TendError::ZeroPrice);
+
+    let expected_vault_ata = get_associated_token_address(&vault_key, &mint);
+    require_keys_eq!(
+        vault_ata_info.key(),
+        expected_vault_ata,
+        TendError::InvalidAssetAccount
+    );
+    let vault_ata = Account::<TokenAccount>::try_from(vault_ata_info)
+        .map_err(|_| error!(TendError::InvalidAssetAccount))?;
+
+    Ok(ValidatedAsset {
+        mint,
+        decimals: approved_asset.decimals,
+        price: price_feed.price,
+        vault_balance: vault_ata.amount,
+        reserve_balance: 0,
+    })
+}
+
+/// Verifies `reserve_ata` matches the derived ATA for `(reserve, mint)` and returns its live balance.
+pub fn validate_reserve_ata<'info>(
+    mint: Pubkey,
+    reserve_key: Pubkey,
+    reserve_ata_info: &'info AccountInfo<'info>,
+) -> Result<u64> {
+    let expected_reserve_ata = get_associated_token_address(&reserve_key, &mint);
+    require_keys_eq!(
+        reserve_ata_info.key(),
+        expected_reserve_ata,
+        TendError::InvalidAssetAccount
+    );
+    let reserve_ata = Account::<TokenAccount>::try_from(reserve_ata_info)
+        .map_err(|_| error!(TendError::InvalidAssetAccount))?;
+    Ok(reserve_ata.amount)
+}
+
+/// Sums the vault's total USDC value across all assets, returning `(total_floor, total_ceil)` in `u128`.
+pub fn vault_total_value(assets: &[ValidatedAsset]) -> Result<(u128, u128)> {
+    let mut total_floor: u128 = 0;
+    let mut total_ceil: u128 = 0;
+    for asset in assets {
+        let v_floor = asset_value_floor(asset.vault_balance, asset.price, asset.decimals)?;
+        let v_ceil = asset_value_ceil(asset.vault_balance, asset.price, asset.decimals)?;
+        total_floor = total_floor
+            .checked_add(v_floor as u128)
+            .ok_or(TendError::MathOverflow)?;
+        total_ceil = total_ceil
+            .checked_add(v_ceil as u128)
+            .ok_or(TendError::MathOverflow)?;
+    }
+    Ok((total_floor, total_ceil))
+}
+
+/// Validates all 4 `[approved_asset, price_feed, vault_ata, reserve_ata]` groups for IX-04, IX-05, and IX-06.
+pub fn parse_assets_with_reserve<'info>(
+    vault: &Vault,
+    vault_key: Pubkey,
+    reserve_key: Pubkey,
+    remaining_accounts: &'info [AccountInfo<'info>],
+) -> Result<Vec<ValidatedAsset>> {
+    require!(
+        remaining_accounts.len() == vault.assets.len() * 4,
+        TendError::InvalidAssetAccount
+    );
+
+    let mut validated = Vec::with_capacity(vault.assets.len());
+    for (asset_weight, chunk) in vault.assets.iter().zip(remaining_accounts.chunks_exact(4)) {
+        let mut entry = validate_asset_and_vault_ata(
+            asset_weight.mint,
+            vault_key,
+            &chunk[0],
+            &chunk[1],
+            &chunk[2],
+        )?;
+        entry.reserve_balance = validate_reserve_ata(asset_weight.mint, reserve_key, &chunk[3])?;
+        validated.push(entry);
+    }
+    Ok(validated)
+}
+
+/// Validates all 4 `[approved_asset, price_feed, vault_ata]` groups for IX-11 (`settle_position`).
+pub fn parse_assets_vault_only<'info>(
+    vault: &Vault,
+    vault_key: Pubkey,
+    remaining_accounts: &'info [AccountInfo<'info>],
+) -> Result<Vec<ValidatedAsset>> {
+    require!(
+        remaining_accounts.len() == vault.assets.len() * 3,
+        TendError::InvalidAssetAccount
+    );
+
+    let mut validated = Vec::with_capacity(vault.assets.len());
+    for (asset_weight, chunk) in vault.assets.iter().zip(remaining_accounts.chunks_exact(3)) {
+        let entry = validate_asset_and_vault_ata(
+            asset_weight.mint,
+            vault_key,
+            &chunk[0],
+            &chunk[1],
+            &chunk[2],
+        )?;
+        validated.push(entry);
+    }
+    Ok(validated)
+}
