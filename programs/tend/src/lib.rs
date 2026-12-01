@@ -91,4 +91,15 @@ pub mod tend {
             &ctx.bumps,
         )
     }
+
+    pub fn rebalance<'info>(
+        ctx: Context<'info, Rebalance<'info>>,
+        new_weights: [u16; 4],
+    ) -> Result<()> {
+        ctx.accounts.rebalance(
+            new_weights,
+            ctx.remaining_accounts,
+            &ctx.bumps,
+        )
+    }
 }
