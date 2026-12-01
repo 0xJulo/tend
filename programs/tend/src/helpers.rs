@@ -2,13 +2,14 @@ use anchor_lang::prelude::*;
 use anchor_spl::{
     associated_token::get_associated_token_address,
     token::TokenAccount,
+    token_2022::{self, MintTo},
 };
 
 use crate::{
-    constants::ASSET_SEED,
+    constants::{ASSET_SEED, VAULT_SEED},
     error::TendError,
     math::{asset_value_ceil, asset_value_floor},
-    state::{ApprovedAsset, MockPrice, Vault},
+    state::{ApprovedAsset, Config, MockPrice, Vault},
 };
 
 /// Verified metadata, live price, and balances for one vault asset.
@@ -150,4 +151,63 @@ pub fn parse_assets_vault_only<'info>(
         validated.push(entry);
     }
     Ok(validated)
+}
+
+/// Returns `true` if `user` is the vault creator or platform treasury (exempt from performance fees, REQ-53).
+pub fn is_fee_exempt(user: Pubkey, vault: &Vault, config: &Config) -> bool {
+    user == vault.authority || user == config.treasury
+}
+
+/// Mints performance fee shares to `creator_shares` and `treasury_shares` (skipping either if 0).
+#[allow(clippy::too_many_arguments)]
+pub fn mint_perf_fee_shares<'info>(
+    token_2022_program: Pubkey,
+    share_mint: AccountInfo<'info>,
+    vault: &Vault,
+    vault_info: AccountInfo<'info>,
+    creator_shares: AccountInfo<'info>,
+    treasury_shares: AccountInfo<'info>,
+    creator_fee_shares: u64,
+    treasury_fee_shares: u64,
+) -> Result<()> {
+    let vault_id_bytes = vault.vault_id.to_le_bytes();
+    let vault_seeds: &[&[u8]] = &[
+        VAULT_SEED,
+        vault.authority.as_ref(),
+        &vault_id_bytes,
+        &[vault.bump],
+    ];
+    let vault_signer = &[vault_seeds];
+
+    if creator_fee_shares > 0 {
+        token_2022::mint_to(
+            CpiContext::new_with_signer(
+                token_2022_program,
+                MintTo {
+                    mint: share_mint.clone(),
+                    to: creator_shares,
+                    authority: vault_info.clone(),
+                },
+                vault_signer,
+            ),
+            creator_fee_shares,
+        )?;
+    }
+
+    if treasury_fee_shares > 0 {
+        token_2022::mint_to(
+            CpiContext::new_with_signer(
+                token_2022_program,
+                MintTo {
+                    mint: share_mint,
+                    to: treasury_shares,
+                    authority: vault_info,
+                },
+                vault_signer,
+            ),
+            treasury_fee_shares,
+        )?;
+    }
+
+    Ok(())
 }

@@ -102,4 +102,17 @@ pub mod tend {
             &ctx.bumps,
         )
     }
+
+    pub fn redeem_cash<'info>(
+        ctx: Context<'info, RedeemCash<'info>>,
+        shares: u64,
+        min_usdc_out: u64,
+    ) -> Result<()> {
+        ctx.accounts.redeem_cash(
+            shares,
+            min_usdc_out,
+            ctx.remaining_accounts,
+            &ctx.bumps,
+        )
+    }
 }
