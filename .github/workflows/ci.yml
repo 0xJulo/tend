@@ -40,6 +40,9 @@ jobs:
   audit:
     name: Dependency security audit
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: write
     # Non-blocking so transitive Solana/Anchor advisories warn without breaking PRs.
     continue-on-error: true
     steps:
