@@ -72,6 +72,14 @@ pub const MAX_TREASURY_PERF_SHARE_BPS: u16 = 10_000;
 #[constant]
 pub const REBALANCE_MAX_LOSS_BPS: u16 = 100;
 
+// Virtual offset for ERC-4626 inflation/donation defense (H-1)
+
+#[constant]
+pub const VIRTUAL_SHARES: u64 = 1_000;
+
+#[constant]
+pub const VIRTUAL_ASSETS: u64 = 1_000;
+
 // Asset counts
 
 pub const CREATOR_4_ASSET_COUNT: usize = 4;

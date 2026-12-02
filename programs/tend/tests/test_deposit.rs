@@ -233,28 +233,29 @@ fn req_17_50_second_deposit_and_weighted_avg_hwm() {
     let ix2 = fx.deposit_ix(alice.pubkey(), 100_000_000, 50_000_000);
     fx.env.send_ix(ix2, &alice, &[&alice]).unwrap();
 
-    // Then: Alice receives 50 shares (total 150) (REQ-17) and weighted-avg HWM = 1.333333 (REQ-50)
+    // Then: Alice receives ~50 shares (total 150_000_249 with +1_000 virtual offset, REQ-17/H-1)
+    // and weighted-avg HWM = 1.333331 (REQ-50), with last_settled_epoch untouched
     assert_eq!(
         fx.env.token_2022_balance(&token_2022_ata(&alice.pubkey(), &fx.share_mint)),
-        150_000_000
+        150_000_249
     );
     let alice_pos: UserPosition = fx
         .env
         .fetch_account(&user_position_pda(&fx.vault, &alice.pubkey()));
-    assert_eq!(alice_pos.high_water_mark, 1_333_333);
+    assert_eq!(alice_pos.high_water_mark, 1_333_331);
     assert_eq!(alice_pos.last_settled_epoch, initial_epoch);
 
-    // And: Bob (brand-new depositor) deposits 100 USDC -> 50 shares with HWM = 2.00
+    // And: Bob (brand-new depositor) deposits 100 USDC -> ~50 shares with HWM ~2.00
     let ix3 = fx.deposit_ix(bob.pubkey(), 100_000_000, 50_000_000);
     fx.env.send_ix(ix3, &bob, &[&bob]).unwrap();
-    assert_eq!(
-        fx.env.token_2022_balance(&token_2022_ata(&bob.pubkey(), &fx.share_mint)),
-        50_000_000
-    );
+    let bob_shares = fx
+        .env
+        .token_2022_balance(&token_2022_ata(&bob.pubkey(), &fx.share_mint));
+    assert!((50_000_000..=50_000_500).contains(&bob_shares));
     let bob_pos: UserPosition = fx
         .env
         .fetch_account(&user_position_pda(&fx.vault, &bob.pubkey()));
-    assert_eq!(bob_pos.high_water_mark, 2_000_000);
+    assert!((1_999_980..=2_000_000).contains(&bob_pos.high_water_mark));
     assert_eq!(bob_pos.last_settled_epoch, initial_epoch + 2);
 }
 
@@ -375,12 +376,12 @@ fn req_35_refuse_zero_shares() {
     let ix1 = fx.deposit_ix(alice.pubkey(), 4, 4);
     fx.env.send_ix(ix1, &alice, &[&alice]).unwrap();
 
-    // Prices jump 1,000x -> 4 share units are now worth 4,000 USDC base units (1 share = 1,000)
+    // Prices jump 1,000,000x -> vault_value = 4_000_000 vs eff_shares = 1_004 (1 share > 3,984)
     for mint in fx.mints {
-        fx.env.set_price(mint, 1_000_000_000);
+        fx.env.set_price(mint, 1_000_000_000_000);
     }
 
-    // When: Bob deposits 400 USDC base units (added_value = 400 > 0, but floor(400 * 4 / 4000) = 0)
+    // When: Bob deposits 400 USDC base units (added_value = 400 > 0, but floor(400 * 1_004 / 4_001_000) = 0)
     let ix2 = fx.deposit_ix(bob.pubkey(), 400, 0);
     let res = fx.env.send_ix(ix2, &bob, &[&bob]);
 
@@ -490,5 +491,111 @@ fn h2_fee_recipient_deposit_after_earning_fees_initializes_user_position() {
     assert_eq!(pos.vault, fx.vault);
     assert_eq!(pos.user, creator.pubkey());
     assert_ne!(pos.bump, 0);
-    assert_eq!(pos.high_water_mark, 1_499_999);
+    assert_eq!(pos.high_water_mark, 1_500_004);
+}
+
+#[test]
+fn h1_first_depositor_donation_attack_prevented() {
+    // Simulate the exact H-1 red-team exploit:
+    // Attacker deposits tiny seed (4 base units), directly donates $10,000 straight into vault_ata_0,
+    // and waits for victim Alice to deposit $19,000 (even with min_shares_out = 0!).
+    let mut fx = DepositFixture::new(
+        [6; 4],
+        [1_000_000; 4],
+        [2_500; 4],
+        [100_000_000_000; 4],
+    );
+    fx.set_deposit_fee_bps(0);
+    fx.env.fund_spl(&reserve_pda(), &fx.usdc_mint, 100_000_000_000);
+
+    let attacker = fx.funded_depositor(100_000_000);
+    let alice = fx.funded_depositor(19_000_000_000); // $19,000 USDC
+
+    // 1. Attacker seeds 4 micro-shares ($0.000004)
+    let seed_ix = fx.deposit_ix(attacker.pubkey(), 4, 0);
+    fx.env.send_ix(seed_ix, &attacker, &[&attacker]).unwrap();
+
+    // 2. Attacker directly transfers $10,000 of asset 0 into vault_ata_0 (bypassing deposit)
+    let vault_ata_0 = spl_ata(&fx.vault, &fx.mints[0]);
+    fx.env.mint_spl_tokens(&fx.mints[0], &vault_ata_0, 10_000_000_000);
+
+    // 3. Victim Alice deposits $19,000 with min_shares_out = 0 (worst-case unprotected caller)
+    let alice_dep = fx.deposit_ix(alice.pubkey(), 19_000_000_000, 0);
+    fx.env
+        .send_ix(alice_dep, &alice, &[&alice])
+        .expect("Alice deposit should succeed cleanly with virtual shares");
+
+    let attacker_shares = fx
+        .env
+        .token_2022_balance(&token_2022_ata(&attacker.pubkey(), &fx.share_mint));
+    let alice_shares = fx
+        .env
+        .token_2022_balance(&token_2022_ata(&alice.pubkey(), &fx.share_mint));
+
+    // Helper to redeem cash for a user
+    let vault = fx.vault;
+    let share_mint = fx.share_mint;
+    let usdc_mint = fx.usdc_mint;
+    let creator_key = fx.creator.pubkey();
+    let treasury = fx.env.treasury.pubkey();
+    let reserve_usdc = fx.reserve_usdc;
+    let mints = fx.mints;
+    let build_redeem = |user: Pubkey, shares: u64| {
+        let reserve = reserve_pda();
+        let mut accounts = tend::accounts::RedeemCash {
+            user,
+            config: config_pda(),
+            vault,
+            share_mint,
+            user_shares: token_2022_ata(&user, &share_mint),
+            user_position: Some(user_position_pda(&vault, &user)),
+            user_usdc: spl_ata(&user, &usdc_mint),
+            creator_shares: token_2022_ata(&creator_key, &share_mint),
+            treasury_shares: token_2022_ata(&treasury, &share_mint),
+            reserve,
+            reserve_usdc,
+            token_program: anchor_spl::token::ID,
+            token_2022_program: anchor_spl::token_2022::ID,
+        }
+        .to_account_metas(None);
+        for mint in mints {
+            accounts.push(AccountMeta::new_readonly(approved_asset_pda(&mint), false));
+            accounts.push(AccountMeta::new_readonly(price_feed_pda(&mint), false));
+            accounts.push(AccountMeta::new(spl_ata(&vault, &mint), false));
+            accounts.push(AccountMeta::new(spl_ata(&reserve, &mint), false));
+        }
+        Instruction::new_with_bytes(
+            tend::id(),
+            &tend::instruction::RedeemCash {
+                shares,
+                min_usdc_out: 0,
+            }
+            .data(),
+            accounts,
+        )
+    };
+
+    // 4. Both attacker and Alice redeem all their shares
+    let attacker_usdc_before = fx.env.spl_balance(&spl_ata(&attacker.pubkey(), &fx.usdc_mint));
+    fx.env
+        .send_ix(build_redeem(attacker.pubkey(), attacker_shares), &attacker, &[&attacker])
+        .unwrap();
+    let attacker_recovered =
+        fx.env.spl_balance(&spl_ata(&attacker.pubkey(), &fx.usdc_mint)) - attacker_usdc_before;
+
+    fx.env
+        .send_ix(build_redeem(alice.pubkey(), alice_shares), &alice, &[&alice])
+        .unwrap();
+    let alice_recovered = fx.env.spl_balance(&spl_ata(&alice.pubkey(), &fx.usdc_mint));
+
+    // Then: Attacker burned >99.5% of their $10,000 donation (recovered < $50)
+    assert!(
+        attacker_recovered < 50_000_000,
+        "attacker should lose >99.5% of donation, recovered {attacker_recovered}"
+    );
+    // And: Alice recovers >99.89% of her $19,000 deposit (~$18,988 instead of losing $4,500!)
+    assert!(
+        alice_recovered > 18_980_000_000,
+        "Alice should keep >99.89% of her $19k deposit, recovered {alice_recovered}"
+    );
 }

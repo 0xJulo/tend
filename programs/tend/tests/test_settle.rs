@@ -241,25 +241,25 @@ fn req_54_55_58_thursday_payday_settles_profit_with_zero_drift() {
         .send_ix(ix, &keeper, &[&keeper])
         .expect("Thursday settle_position should succeed");
 
-    // Then: Alice's shares burned via Permanent Delegate; creator & treasury receive exact split (REQ-54)
+    // Then: Alice's shares burned via Permanent Delegate; creator & treasury receive exact split (REQ-54 / H-1)
     assert_eq!(
         fx.env.token_2022_balance(&token_2022_ata(&alice.pubkey(), &fx.share_mint)),
-        96_666_666
+        96_666_688
     );
     assert_eq!(
         fx.env.token_2022_balance(&token_2022_ata(&fx.creator.pubkey(), &fx.share_mint)),
-        2_666_668
+        2_666_650
     );
     assert_eq!(
         fx.env.token_2022_balance(&token_2022_ata(&treasury, &fx.share_mint)),
-        666_666
+        666_662
     );
 
-    // And: HWM raised to 1.50 and last_settled_epoch == 3000
+    // And: HWM raised to effective share price (~1.50) and last_settled_epoch == 3000
     let pos: UserPosition = fx
         .env
         .fetch_account(&user_position_pda(&fx.vault, &alice.pubkey()));
-    assert_eq!(pos.high_water_mark, 1_500_000);
+    assert_eq!(pos.high_water_mark, 1_499_995);
     assert_eq!(pos.last_settled_epoch, 3_000);
 
     // And: total share supply and all 4 vault asset balances are strictly unchanged (REQ-58)
@@ -420,7 +420,7 @@ fn oq1_oq2_rotated_treasury_init_if_needed_and_creator_equals_treasury() {
         .expect("settle with rotated treasury should auto-create treasury_shares ATA");
     assert_eq!(
         fx.env.token_2022_balance(&token_2022_ata(&new_treasury.pubkey(), &fx.share_mint)),
-        666_666
+        666_662
     );
 
     // Now rotate treasury == creator (OQ-2 `dup`), advance 1 week, raise price to $2.00

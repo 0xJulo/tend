@@ -15,7 +15,7 @@ use common::{
 use solana_keypair::Keypair;
 use solana_signer::Signer;
 use tend::{
-    constants::EPOCH_SECONDS,
+    constants::{EPOCH_SECONDS, VIRTUAL_ASSETS, VIRTUAL_SHARES},
     math::{asset_value_floor, share_price},
     state::UserPosition,
 };
@@ -223,11 +223,14 @@ impl FuzzWorld {
             reserve_after >= reserve_before,
             "REQ-46 violated on deposit: reserve {reserve_before} -> {reserve_after}"
         );
-        // REQ-31 & REQ-34: Existing shares never lose value per share on a deposit.
+        // REQ-31 & REQ-34: Existing shares never lose effective value per share on a deposit (H-1 virtual offset).
         if supply_before > 0 {
+            let v_before = vault_val_before + VIRTUAL_ASSETS as u128;
+            let v_after = vault_val_after + VIRTUAL_ASSETS as u128;
+            let s_before = supply_before as u128 + VIRTUAL_SHARES as u128;
+            let s_after = supply_after as u128 + VIRTUAL_SHARES as u128;
             assert!(
-                vault_val_after * (supply_before as u128)
-                    >= vault_val_before * (supply_after as u128),
+                v_after * s_before >= v_before * s_after,
                 "REQ-31/34 violated on deposit: ({vault_val_before}/{supply_before}) -> ({vault_val_after}/{supply_after})"
             );
         }

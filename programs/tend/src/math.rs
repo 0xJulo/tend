@@ -37,9 +37,16 @@ pub fn asset_value_ceil(balance: u64, price: u64, decimals: u8) -> Result<u64> {
     mul_div_ceil(balance as u128, price as u128, pow10(decimals)?)
 }
 
-/// Returns the current share price in USDC base units per whole share: `floor(vault_value * PRICE_SCALE / total_shares)`.
+/// Returns the current share price in USDC base units per whole share using virtual offsets (H-1):
+/// `floor((vault_value + VIRTUAL_ASSETS) * PRICE_SCALE / (total_shares + VIRTUAL_SHARES))`.
 pub fn share_price(vault_value_usdc: u128, total_shares: u64) -> Result<u64> {
-    mul_div_floor(vault_value_usdc, PRICE_SCALE as u128, total_shares as u128)
+    let eff_value = vault_value_usdc
+        .checked_add(VIRTUAL_ASSETS as u128)
+        .ok_or(TendError::MathOverflow)?;
+    let eff_shares = (total_shares as u128)
+        .checked_add(VIRTUAL_SHARES as u128)
+        .ok_or(TendError::MathOverflow)?;
+    mul_div_floor(eff_value, PRICE_SCALE as u128, eff_shares)
 }
 
 /// Computes the deposit fee rounded up (`ceil`) and returns `(deposit_fee, net_deposit)`.
@@ -63,17 +70,22 @@ pub fn tokens_for_usdc_floor(usdc_amount: u64, price: u64, decimals: u8) -> Resu
     mul_div_floor(usdc_amount as u128, pow10(decimals)?, price as u128)
 }
 
-/// Computes shares minted: 1:1 with `net_deposit` on first deposit, or `floor(added_value * total_shares / vault_value_before_ceil)`.
+/// Computes shares minted with ERC-4626 virtual shares/assets offsets (H-1):
+/// `floor(added_value * (total_shares + VIRTUAL_SHARES) / (vault_value_before_ceil + VIRTUAL_ASSETS))`.
+/// On a brand-new empty vault (`0 / 0`), this simplifies to 1:1 with `added_value`.
 pub fn calc_shares_to_mint(
-    net_deposit: u64,
+    _net_deposit: u64,
     added_value: u128,
     total_shares: u64,
     vault_value_before_ceil: u128,
 ) -> Result<u64> {
-    if total_shares == 0 {
-        return Ok(net_deposit);
-    }
-    mul_div_floor(added_value, total_shares as u128, vault_value_before_ceil)
+    let eff_shares = (total_shares as u128)
+        .checked_add(VIRTUAL_SHARES as u128)
+        .ok_or(TendError::MathOverflow)?;
+    let eff_value = vault_value_before_ceil
+        .checked_add(VIRTUAL_ASSETS as u128)
+        .ok_or(TendError::MathOverflow)?;
+    mul_div_floor(added_value, eff_shares, eff_value)
 }
 
 /// Computes the user's updated weighted-average `high_water_mark` rounded down (`floor`).
@@ -134,17 +146,17 @@ pub fn calc_performance_fee(
     Ok((fee_shares, creator_fee_shares, treasury_fee_shares))
 }
 
-/// Computes a redeemer's pro-rata token slice rounded down: `floor(vault_balance * net_shares / total_shares_before)`.
+/// Computes a redeemer's pro-rata token slice rounded down using virtual share offset (H-1):
+/// `floor(vault_balance * net_shares / (total_shares_before + VIRTUAL_SHARES))`.
 pub fn pro_rata_tokens_floor(
     vault_balance: u64,
     net_shares: u64,
     total_shares_before: u64,
 ) -> Result<u64> {
-    mul_div_floor(
-        vault_balance as u128,
-        net_shares as u128,
-        total_shares_before as u128,
-    )
+    let eff_shares = (total_shares_before as u128)
+        .checked_add(VIRTUAL_SHARES as u128)
+        .ok_or(TendError::MathOverflow)?;
+    mul_div_floor(vault_balance as u128, net_shares as u128, eff_shares)
 }
 
 /// Converts a USDC amount into asset base units rounded up: `ceil(usdc_amount * 10^decimals / price)`.
@@ -183,8 +195,10 @@ mod tests {
         // Dust rounds down on floor and up on ceil
         assert_eq!(asset_value_floor(1, 2_000_000, 9).unwrap(), 0);
         assert_eq!(asset_value_ceil(1, 2_000_000, 9).unwrap(), 1);
-        // Vault worth 200 USDC with 100 shares -> 2.000000 USDC/share
-        assert_eq!(share_price(200_000_000, 100_000_000).unwrap(), 2_000_000);
+        // Vault worth 200 USDC with 100 shares (+1_000 virtual offset -> 1.999990 USDC/share)
+        assert_eq!(share_price(200_000_000, 100_000_000).unwrap(), 1_999_990);
+        // Empty vault (0 / 0) with virtual offset starts cleanly at 1.000000 USDC/share
+        assert_eq!(share_price(0, 0).unwrap(), PRICE_SCALE);
     }
 
     #[test]
@@ -211,10 +225,10 @@ mod tests {
     fn test_shares_to_mint_and_hwm() {
         // First deposit: 1:1 with net_deposit (REQ-16)
         assert_eq!(calc_shares_to_mint(100_000_000, 100_000_000, 0, 0).unwrap(), 100_000_000);
-        // Subsequent deposit: 100 USDC into 200 USDC / 100 shares -> 50 shares (REQ-17)
+        // Subsequent deposit: 100 USDC into 200 USDC / 100 shares (with +1_000 virtual offset, REQ-17 / H-1)
         assert_eq!(
             calc_shares_to_mint(100_000_000, 100_000_000, 100_000_000, 200_000_000).unwrap(),
-            50_000_000
+            50_000_249
         );
         // First/re-entry sets HWM directly; top-up uses weighted average (REQ-50)
         assert_eq!(calc_updated_hwm(0, 9_999_999, 100_000_000, 1_000_000).unwrap(), 1_000_000);
@@ -245,10 +259,10 @@ mod tests {
             (0, 0, 0)
         );
 
-        // Pro-rata redemption (REQ-26): 50 of 100 shares in a vault holding 10 tokens -> 5 tokens
+        // Pro-rata redemption (REQ-26 / H-1): 50 of (100M + 1_000) shares of 10 tokens -> 4.99995 tokens
         assert_eq!(
             pro_rata_tokens_floor(10_000_000_000, 50_000_000, 100_000_000).unwrap(),
-            5_000_000_000
+            4_999_950_000
         );
     }
 

@@ -132,12 +132,8 @@ impl<'info> Deposit<'info> {
         require!(shares_out > 0, TendError::ZeroShares);
         require!(shares_out >= min_shares_out, TendError::SlippageExceeded);
 
-        // Determine share price at entry for UserPosition HWM (PRICE_SCALE = 1.00 on first deposit).
-        let entry_price = if total_shares == 0 {
-            PRICE_SCALE
-        } else {
-            share_price(vault_value_before_floor, total_shares)?
-        };
+        // Determine share price at entry for UserPosition HWM (virtual offset yields 1.00 on empty vault).
+        let entry_price = share_price(vault_value_before_floor, total_shares)?;
 
         // Send deposit fee to Treasury (skip if fee is 0 or user is the treasury).
         if deposit_fee > 0 && self.user_usdc.key() != self.treasury_usdc.key() {

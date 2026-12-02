@@ -255,13 +255,13 @@ fn req_24_51_redeem_cash_with_performance_fee() {
         .env
         .token_2022_balance(&token_2022_ata(&fx.env.treasury.pubkey(), &fx.share_mint));
     assert_eq!(fx.env.token_2022_balance(&token_2022_ata(&alice.pubkey(), &fx.share_mint)), 0);
-    assert_eq!(creator_shares, 2_666_668);
-    assert_eq!(treasury_shares, 666_666);
-    assert_eq!(fx.env.token_2022_supply(&fx.share_mint), 3_333_334);
+    assert_eq!(creator_shares, 2_666_650);
+    assert_eq!(treasury_shares, 666_662);
+    assert_eq!(fx.env.token_2022_supply(&fx.share_mint), 3_333_312);
 
-    // And: Alice receives ~$145 USDC (value of 96.666666 net shares at $1.50 = 144_999_996)
+    // And: Alice receives ~$145 USDC (value of ~96.666688 net shares with +1_000 virtual offset)
     let alice_usdc = fx.env.spl_balance(&spl_ata(&alice.pubkey(), &fx.usdc_mint));
-    assert_eq!(alice_usdc, 144_999_996);
+    assert!((144_995_000..=145_000_000).contains(&alice_usdc));
 }
 
 #[test]
@@ -273,12 +273,12 @@ fn req_24_27_52_redeem_cash_underwater_and_partial_keeps_hwm() {
 
     // When: Alice partially redeems 50 of her 100 shares for cash
     let pos_key = user_position_pda(&fx.vault, &alice.pubkey());
-    let ix = fx.redeem_cash_ix(alice.pubkey(), Some(pos_key), 50_000_000, 40_000_000);
+    let ix = fx.redeem_cash_ix(alice.pubkey(), Some(pos_key), 50_000_000, 39_999_000);
     fx.env
         .send_ix(ix, &alice, &[&alice])
         .expect("underwater partial redeem_cash should succeed");
 
-    // Then: 0 fee shares minted (REQ-52), Alice gets full $40 USDC and keeps 50 shares (REQ-27)
+    // Then: 0 fee shares minted (REQ-52), Alice gets ~$40 USDC and keeps 50 shares (REQ-27)
     assert_eq!(
         fx.env.token_2022_balance(&token_2022_ata(&fx.creator.pubkey(), &fx.share_mint)),
         0
@@ -291,7 +291,8 @@ fn req_24_27_52_redeem_cash_underwater_and_partial_keeps_hwm() {
         fx.env.token_2022_balance(&token_2022_ata(&alice.pubkey(), &fx.share_mint)),
         50_000_000
     );
-    assert_eq!(fx.env.spl_balance(&spl_ata(&alice.pubkey(), &fx.usdc_mint)), 40_000_000);
+    let alice_usdc = fx.env.spl_balance(&spl_ata(&alice.pubkey(), &fx.usdc_mint));
+    assert!((39_999_000..=40_000_000).contains(&alice_usdc));
 
     // And: Alice's HWM stays unchanged at 1.00 USDC on partial redemption
     let pos: UserPosition = fx.env.fetch_account(&pos_key);
@@ -310,24 +311,24 @@ fn req_26_51_52_redeem_tokens_creates_atas_and_sends_pro_rata() {
         assert!(fx.env.svm.get_account(&spl_ata(&alice.pubkey(), &mint)).is_none());
     }
 
-    // When: Alice redeems 100 shares for tokens (10% perf fee -> net_shares = 96_666_666)
+    // When: Alice redeems 100 shares for tokens (10% perf fee, +1_000 virtual offset)
     let pos_key = user_position_pda(&fx.vault, &alice.pubkey());
     let ix = fx.redeem_tokens_ix(alice.pubkey(), Some(pos_key), 100_000_000);
     fx.env
         .send_ixs(&[set_cu_limit_ix(400_000), ix], &alice, &[&alice])
         .expect("redeem_tokens should succeed");
 
-    // Then: all 4 user ATAs were auto-created and hold floor(25_000_000 * 96_666_666 / 100_000_000) = 24_166_666
+    // Then: all 4 user ATAs were auto-created and hold floor(25_000_000 * 96_666_688 / 100_001_000) = 24_166_430
     for mint in fx.mints {
-        assert_eq!(fx.env.spl_balance(&spl_ata(&alice.pubkey(), &mint)), 24_166_666);
+        assert_eq!(fx.env.spl_balance(&spl_ata(&alice.pubkey(), &mint)), 24_166_430);
     }
     assert_eq!(
         fx.env.token_2022_balance(&token_2022_ata(&fx.creator.pubkey(), &fx.share_mint)),
-        2_666_668
+        2_666_650
     );
     assert_eq!(
         fx.env.token_2022_balance(&token_2022_ata(&fx.env.treasury.pubkey(), &fx.share_mint)),
-        666_666
+        666_662
     );
 }
 
@@ -515,17 +516,20 @@ fn h3_zero_fee_redemptions_succeed_when_rotated_treasury_share_ata_missing() {
         .get_account(&token_2022_ata(&new_treasury.pubkey(), &fx.share_mint))
         .is_none());
 
+    // Drop prices slightly to $0.90 so both redemptions are genuinely underwater (0 perf fee).
+    fx.set_all_prices(900_000);
+
     // Replace fixture's treasury keypair so redeem helpers derive the rotated treasury ATA.
     fx.env.treasury = new_treasury;
     let pos_key = user_position_pda(&fx.vault, &alice.pubkey());
 
-    // When: Alice redeems 50 shares for CASH at HWM (0 perf fee) -> succeeds despite missing ATA (H-3)
-    let cash_ix = fx.redeem_cash_ix(alice.pubkey(), Some(pos_key), 50_000_000, 50_000_000);
+    // When: Alice redeems 50 shares for CASH underwater (0 perf fee) -> succeeds despite missing ATA (H-3)
+    let cash_ix = fx.redeem_cash_ix(alice.pubkey(), Some(pos_key), 50_000_000, 44_999_000);
     fx.env
         .send_ix(cash_ix, &alice, &[&alice])
         .expect("0-fee redeem_cash should succeed even if rotated treasury ATA is missing");
 
-    // And: Alice redeems remaining 50 shares for TOKENS at HWM (0 perf fee) -> also succeeds (H-3)
+    // And: Alice redeems remaining 50 shares for TOKENS underwater (0 perf fee) -> also succeeds (H-3)
     let tok_ix = fx.redeem_tokens_ix(alice.pubkey(), Some(pos_key), 50_000_000);
     fx.env
         .send_ixs(&[set_cu_limit_ix(400_000), tok_ix], &alice, &[&alice])
