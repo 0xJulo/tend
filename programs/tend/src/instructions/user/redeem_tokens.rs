@@ -175,6 +175,12 @@ impl<'info> RedeemTokens<'info> {
         let vault_signer = &[vault_seeds];
 
         for (asset, chunk) in validated.iter().zip(remaining_accounts.chunks_exact(5)) {
+            let amount_out =
+                pro_rata_tokens_floor(asset.vault_balance, net_shares, total_shares_before)?;
+            // Skip ATA creation and transfer if dust rounds to 0 (L-2).
+            if amount_out == 0 {
+                continue;
+            }
             associated_token::create_idempotent(CpiContext::new(
                 self.associated_token_program.key(),
                 Create {
@@ -186,12 +192,6 @@ impl<'info> RedeemTokens<'info> {
                     token_program: self.token_program.to_account_info(),
                 },
             ))?;
-
-            let amount_out =
-                pro_rata_tokens_floor(asset.vault_balance, net_shares, total_shares_before)?;
-            if amount_out == 0 {
-                continue;
-            }
             token::transfer(
                 CpiContext::new_with_signer(
                     self.token_program.key(),

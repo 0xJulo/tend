@@ -35,7 +35,10 @@ impl <'info> UpdateConfig<'info> {
             require_keys_neq!(admin, Pubkey::default(), TendError::NotAdmin);
         }
         if let Some(cooldown) = new_cooldown {
-            require!(cooldown >= 0, TendError::InvalidCooldown);
+            require!(
+                (0..=MAX_COOLDOWN).contains(&cooldown),
+                TendError::InvalidCooldown
+            );
         }
         if let Some(treasury) = new_treasury {
             let (reserve_pda, _) = Pubkey::find_program_address(&[RESERVE_SEED], &crate::ID);

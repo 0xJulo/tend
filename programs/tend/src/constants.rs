@@ -85,6 +85,11 @@ pub const VIRTUAL_ASSETS: u64 = 1_000;
 #[constant]
 pub const MAX_ASSET_DECIMALS: u8 = 12;
 
+// Maximum rebalance cooldown (30 days in seconds, RT-03 / L-4)
+
+#[constant]
+pub const MAX_COOLDOWN: i64 = 30 * 24 * 60 * 60;
+
 // Asset counts
 
 pub const CREATOR_4_ASSET_COUNT: usize = 4;

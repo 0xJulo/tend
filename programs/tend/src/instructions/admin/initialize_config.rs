@@ -43,8 +43,11 @@ impl <'info> InitializeConfig<'info> {
         let (reserve_pda, _) = Pubkey::find_program_address(&[RESERVE_SEED], &crate::ID);
         require_keys_neq!(treasury, Pubkey::default(), TendError::InvalidTreasuryAccount);
         require_keys_neq!(treasury, reserve_pda, TendError::InvalidTreasuryAccount);
-        // Cooldown cannot be negative
-        require!(cooldown >= 0, TendError::InvalidCooldown);
+        // Cooldown must be between 0 and MAX_COOLDOWN (30 days, RT-03 / L-4)
+        require!(
+            (0..=MAX_COOLDOWN).contains(&cooldown),
+            TendError::InvalidCooldown
+        );
         // Enforce safety caps on deposit fee
         require!(deposit_fee_bps <= MAX_DEPOSIT_FEE_BPS, TendError::InvalidFeeConfig);
         // Enforce safety caps on performance fee

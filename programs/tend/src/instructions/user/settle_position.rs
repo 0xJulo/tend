@@ -47,6 +47,11 @@ pub struct SettlePosition<'info> {
         token::mint = share_mint,
         token::authority = user,
         token::token_program = token_2022_program,
+        constraint = user_shares.key() == get_associated_token_address_with_program_id(
+            &user.key(),
+            &share_mint.key(),
+            &token_2022_program.key(),
+        ) @ TendError::InvalidAssetAccount,
     )]
     pub user_shares: InterfaceAccount<'info, InterfaceTokenAccount>,
     /// CHECK: Vault creator wallet (needed if `creator_shares` ATA must be created).
