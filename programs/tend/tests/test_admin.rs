@@ -571,3 +571,66 @@ fn req_47_update_config_refuses_invalid_fees_and_cooldown() {
     assert_eq!(config.performance_fee_bps, 1_000);
     assert_eq!(config.treasury_perf_share_bps, 2_000);
 }
+
+#[test]
+fn m4_rt01_rt02_refuse_zero_address_reserve_treasury_and_high_decimals() {
+    // 1. initialize_config rejects Pubkey::default() and reserve_pda() as treasury (M-4 / RT-01)
+    let mut env = TestEnv::new();
+    let admin = env.admin.insecure_clone();
+    let usdc_mint = env.create_mint(6);
+    let reserve = common::reserve_pda();
+
+    assert_tend_error(
+        env.send_ix(
+            initialize_config_ix(admin.pubkey(), usdc_mint, 60, Pubkey::default(), 50, 1_000, 2_000),
+            &admin,
+            &[&admin],
+        ),
+        TendError::InvalidTreasuryAccount,
+    );
+    assert_tend_error(
+        env.send_ix(
+            initialize_config_ix(admin.pubkey(), usdc_mint, 60, reserve, 50, 1_000, 2_000),
+            &admin,
+            &[&admin],
+        ),
+        TendError::InvalidTreasuryAccount,
+    );
+
+    // 2. update_config rejects Pubkey::default() for admin/treasury and reserve_pda() for treasury
+    env.init_default_config();
+    assert_tend_error(
+        env.send_ix(
+            update_config_ix(admin.pubkey(), Some(Pubkey::default()), None, None, None, None, None),
+            &admin,
+            &[&admin],
+        ),
+        TendError::NotAdmin,
+    );
+    assert_tend_error(
+        env.send_ix(
+            update_config_ix(admin.pubkey(), None, None, Some(Pubkey::default()), None, None, None),
+            &admin,
+            &[&admin],
+        ),
+        TendError::InvalidTreasuryAccount,
+    );
+    assert_tend_error(
+        env.send_ix(
+            update_config_ix(admin.pubkey(), None, None, Some(reserve), None, None, None),
+            &admin,
+            &[&admin],
+        ),
+        TendError::InvalidTreasuryAccount,
+    );
+
+    // 3. approve_asset rejects mints with decimals > MAX_ASSET_DECIMALS (12) (M-4 / RT-02)
+    let bad_decimals_mint = env.create_mint(13);
+    assert_tend_error(
+        env.send_ix(approve_asset_ix(admin.pubkey(), bad_decimals_mint), &admin, &[&admin]),
+        TendError::InvalidAssetAccount,
+    );
+    let ok_12_mint = env.create_mint(12);
+    env.send_ix(approve_asset_ix(admin.pubkey(), ok_12_mint), &admin, &[&admin])
+        .expect("12-decimal asset should be allowed");
+}

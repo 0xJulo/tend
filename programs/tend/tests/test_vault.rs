@@ -413,3 +413,42 @@ fn oq2_create_vault_when_creator_is_treasury() {
         .get_account(&token_2022_ata(&treasury.pubkey(), &share_mint_key))
         .is_some());
 }
+
+#[test]
+fn m3_create_vault_succeeds_despite_prefunded_share_mint_and_precreated_ata() {
+    let mut env = TestEnv::new();
+    let usdc_mint = env.init_default_config();
+    let mints = [
+        env.create_mint(6),
+        env.create_mint(6),
+        env.create_mint(6),
+        env.create_mint(6),
+    ];
+    for mint in mints {
+        env.approve_asset(mint);
+    }
+    let creator = env.create_funded_user();
+    let treasury = env.treasury.pubkey();
+
+    // Griefing attempt: pre-fund the future share_mint PDA with 0.001 SOL AND pre-create vault_ata_0
+    let future_vault = vault_pda(&creator.pubkey(), 7);
+    let future_share_mint = share_mint_pda(&future_vault);
+    env.svm.airdrop(&future_share_mint, 1_000_000).unwrap();
+    env.create_spl_ata(&future_vault, &mints[0]);
+
+    // When: creator calls create_vault for vault_id 7
+    let ix = create_vault_ix(
+        creator.pubkey(),
+        treasury,
+        usdc_mint,
+        7,
+        [2_500, 2_500, 2_500, 2_500],
+        &mints,
+    );
+    env.send_ixs(&[set_cu_limit_ix(400_000), ix], &creator, &[&creator])
+        .expect("create_vault should resist pre-funding and pre-created ATA griefing (M-3)");
+
+    let vault: Vault = env.fetch_account(&future_vault);
+    assert_eq!(vault.authority, creator.pubkey());
+    assert_eq!(vault.vault_id, 7);
+}

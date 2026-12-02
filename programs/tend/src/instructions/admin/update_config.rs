@@ -30,31 +30,51 @@ impl <'info> UpdateConfig<'info> {
         // an admin to change one part of the config without changing
         // the rest, you need to cater for each part they can update.
 
+        // Validate all optional inputs before mutating state (Checks-Effects, RT-08 & M-4).
+        if let Some(admin) = new_admin {
+            require_keys_neq!(admin, Pubkey::default(), TendError::NotAdmin);
+        }
+        if let Some(cooldown) = new_cooldown {
+            require!(cooldown >= 0, TendError::InvalidCooldown);
+        }
+        if let Some(treasury) = new_treasury {
+            let (reserve_pda, _) = Pubkey::find_program_address(&[RESERVE_SEED], &crate::ID);
+            require_keys_neq!(treasury, Pubkey::default(), TendError::InvalidTreasuryAccount);
+            require_keys_neq!(treasury, reserve_pda, TendError::InvalidTreasuryAccount);
+        }
+        if let Some(deposit_fee_bps) = new_deposit_fee_bps {
+            require!(deposit_fee_bps <= MAX_DEPOSIT_FEE_BPS, TendError::InvalidFeeConfig);
+        }
+        if let Some(performance_fee_bps) = new_performance_fee_bps {
+            require!(
+                performance_fee_bps <= MAX_PERFORMANCE_FEE_BPS,
+                TendError::InvalidFeeConfig
+            );
+        }
+        if let Some(treasury_perf_share_bps) = new_treasury_perf_share_bps {
+            require!(
+                treasury_perf_share_bps <= MAX_TREASURY_PERF_SHARE_BPS,
+                TendError::InvalidFeeConfig
+            );
+        }
+
+        // Apply validated updates.
         if let Some(admin) = new_admin {
             self.config.admin = admin;
         }
-
         if let Some(cooldown) = new_cooldown {
-            require!(cooldown >= 0, TendError::InvalidCooldown);
             self.config.cooldown = cooldown;
         }
-
         if let Some(treasury) = new_treasury {
             self.config.treasury = treasury;
         }
-
         if let Some(deposit_fee_bps) = new_deposit_fee_bps {
-            require!(deposit_fee_bps <= MAX_DEPOSIT_FEE_BPS, TendError::InvalidFeeConfig);
             self.config.deposit_fee_bps = deposit_fee_bps;
         }
-
         if let Some(performance_fee_bps) = new_performance_fee_bps {
-            require!(performance_fee_bps <= MAX_PERFORMANCE_FEE_BPS, TendError::InvalidFeeConfig);
             self.config.performance_fee_bps = performance_fee_bps;
         }
-
         if let Some(treasury_perf_share_bps) = new_treasury_perf_share_bps {
-            require!(treasury_perf_share_bps <= MAX_TREASURY_PERF_SHARE_BPS, TendError::InvalidFeeConfig);
             self.config.treasury_perf_share_bps = treasury_perf_share_bps;
         }
 

@@ -39,6 +39,10 @@ impl <'info> InitializeConfig<'info> {
             self.usdc_mint.decimals == SHARE_DECIMALS,
             TendError::InvalidAssetAccount
         );
+        // Treasury cannot be the zero address or collide with the Reserve PDA (M-4 / RT-01)
+        let (reserve_pda, _) = Pubkey::find_program_address(&[RESERVE_SEED], &crate::ID);
+        require_keys_neq!(treasury, Pubkey::default(), TendError::InvalidTreasuryAccount);
+        require_keys_neq!(treasury, reserve_pda, TendError::InvalidTreasuryAccount);
         // Cooldown cannot be negative
         require!(cooldown >= 0, TendError::InvalidCooldown);
         // Enforce safety caps on deposit fee

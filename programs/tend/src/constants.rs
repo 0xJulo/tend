@@ -80,6 +80,11 @@ pub const VIRTUAL_SHARES: u64 = 1_000;
 #[constant]
 pub const VIRTUAL_ASSETS: u64 = 1_000;
 
+// Maximum supported SPL asset decimals (prevents pow10 u128 overflow, M-4 / RT-02)
+
+#[constant]
+pub const MAX_ASSET_DECIMALS: u8 = 12;
+
 // Asset counts
 
 pub const CREATOR_4_ASSET_COUNT: usize = 4;

@@ -45,6 +45,11 @@ impl<'info> ApproveAsset<'info> {
             self.config.usdc_mint,
             TendError::InvalidAssetAccount
         );
+        // Cap decimals so downstream pow10 / u128 math can never overflow (M-4 / RT-02).
+        require!(
+            self.mint.decimals <= MAX_ASSET_DECIMALS,
+            TendError::InvalidAssetAccount
+        );
         self.approved_asset.set_inner(ApprovedAsset {
             mint: self.mint.key(),
             price_feed: self.price_feed.key(),

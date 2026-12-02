@@ -1,6 +1,6 @@
 use anchor_lang::{
     prelude::*,
-    system_program::{self, CreateAccount},
+    system_program::{self, Allocate, Assign, Transfer},
 };
 use anchor_spl::associated_token::{self, AssociatedToken, Create};
 use anchor_spl::token::{Mint, Token};
@@ -147,20 +147,43 @@ impl<'info> CreateVault<'info> {
             vault_key.as_ref(),
             &[bumps.share_mint],
         ];
-        // Create the blank share_mint accout onchain, paid for by the creator
-        // and signed by the share_mints PDA seeds. It is assigned to the
-        // Token 2022 program so its extensions can be written into it. 
-        system_program::create_account(
+        // Initialize share_mint safely even if a troll pre-funded it with lamports (M-3):
+        // check empty/system-owned, top up any missing rent, allocate TLV space, then assign to Token-2022.
+        require!(
+            self.share_mint.data_is_empty() && self.share_mint.owner == &system_program::ID,
+            TendError::InvalidAssetAccount
+        );
+        let needed_lamports = mint_rent.saturating_sub(self.share_mint.lamports());
+        if needed_lamports > 0 {
+            system_program::transfer(
+                CpiContext::new(
+                    self.system_program.key(),
+                    Transfer {
+                        from: self.creator.to_account_info(),
+                        to: self.share_mint.to_account_info(),
+                    },
+                ),
+                needed_lamports,
+            )?;
+        }
+        system_program::allocate(
             CpiContext::new_with_signer(
                 self.system_program.key(),
-                CreateAccount {
-                    from: self.creator.to_account_info(),
-                    to: self.share_mint.to_account_info(),
+                Allocate {
+                    account_to_allocate: self.share_mint.to_account_info(),
                 },
                 &[share_mint_seeds],
             ),
-            mint_rent,
             mint_space as u64,
+        )?;
+        system_program::assign(
+            CpiContext::new_with_signer(
+                self.system_program.key(),
+                Assign {
+                    account_to_assign: self.share_mint.to_account_info(),
+                },
+                &[share_mint_seeds],
+            ),
             &self.token_2022_program.key(),
         )?;
         // Add the non transferable extension on to the blank mint
@@ -194,9 +217,8 @@ impl<'info> CreateVault<'info> {
             &vault_key,
             None,
         )?;
-        // Share mint has been initialised, and you now create
-        // the accounts for the creator's share account.
-        associated_token::create(CpiContext::new(
+        // Share mint has been initialised; create creator_shares idempotently (M-3).
+        associated_token::create_idempotent(CpiContext::new(
             self.associated_token_program.key(),
             Create {
                 payer: self.creator.to_account_info(),
@@ -219,12 +241,12 @@ impl<'info> CreateVault<'info> {
                 token_program: self.token_2022_program.to_account_info(),
             },
         ))?;
-        // Create the ATAs for the vault assets.
+        // Create the ATAs for the vault assets idempotently (M-3).
         for chunk in remaining_accounts.chunks_exact(3) {
             let mint_info = &chunk[0];
             let vault_ata_info = &chunk[2];
 
-            associated_token::create(CpiContext::new(
+            associated_token::create_idempotent(CpiContext::new(
                 self.associated_token_program.key(),
                 Create {
                     payer: self.creator.to_account_info(),

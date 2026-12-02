@@ -134,6 +134,8 @@ impl<'info> Deposit<'info> {
 
         // Determine share price at entry for UserPosition HWM (virtual offset yields 1.00 on empty vault).
         let entry_price = share_price(vault_value_before_floor, total_shares)?;
+        // Never allow a 0 HWM, which would charge performance fees on principal (M-1).
+        require!(entry_price > 0, TendError::ZeroPrice);
 
         // Send deposit fee to Treasury (skip if fee is 0 or user is the treasury).
         if deposit_fee > 0 && self.user_usdc.key() != self.treasury_usdc.key() {
