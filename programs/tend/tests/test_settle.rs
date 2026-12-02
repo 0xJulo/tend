@@ -43,7 +43,7 @@ impl SettleFixture {
         clock.unix_timestamp = EPOCH_SECONDS * 3_000 - 1;
         env.svm.set_sysvar(&clock);
 
-        env.init_default_config();
+        let usdc_mint = env.init_default_config();
 
         // Set deposit_fee_bps = 0 for clean 1:1 shares; keep 10% perf fee (80/20 split).
         let admin = env.admin.insecure_clone();
@@ -66,7 +66,6 @@ impl SettleFixture {
         );
         env.send_ix(fee_ix, &admin, &[&admin]).unwrap();
 
-        let usdc_mint = env.create_mint(6);
         let mints = [
             env.create_mint(6),
             env.create_mint(6),

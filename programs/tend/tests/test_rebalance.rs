@@ -40,7 +40,7 @@ impl RebalanceFixture {
         initial_deposit_usdc: u64,
     ) -> Self {
         let mut env = TestEnv::new();
-        env.init_default_config();
+        let usdc_mint = env.init_default_config();
 
         // Set deposit_fee_bps = 0 so initial_deposit_usdc lands 100% in the vault.
         let admin = env.admin.insecure_clone();
@@ -63,7 +63,6 @@ impl RebalanceFixture {
         );
         env.send_ix(fee_ix, &admin, &[&admin]).unwrap();
 
-        let usdc_mint = env.create_mint(6);
         let mints = [
             env.create_mint(decimals[0]),
             env.create_mint(decimals[1]),

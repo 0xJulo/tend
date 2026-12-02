@@ -15,6 +15,7 @@ use tend::{
 /// Helper to build an `IX-01: initialize_config` instruction cleanly.
 fn initialize_config_ix(
     admin: Pubkey,
+    usdc_mint: Pubkey,
     cooldown: i64,
     treasury: Pubkey,
     deposit_fee_bps: u16,
@@ -33,6 +34,7 @@ fn initialize_config_ix(
         .data(),
         tend::accounts::InitializeConfig {
             admin,
+            usdc_mint,
             config: config_pda(),
             system_program: system_program::ID,
         }
@@ -42,13 +44,15 @@ fn initialize_config_ix(
 
 #[test]
 fn req_01_initialize_config() {
-    // Given: an uninitialised platform with a funded admin and treasury wallet
+    // Given: an uninitialised platform with a funded admin, treasury wallet, and 6-decimal USDC mint
     let mut env = TestEnv::new();
     let admin = env.admin.insecure_clone();
+    let usdc_mint = env.create_mint(6);
 
-    // When: the admin initialises Config with a 60s cooldown, treasury, and fee rates
+    // When: the admin initialises Config with a 60s cooldown, treasury, USDC mint, and fee rates
     let ix = initialize_config_ix(
         admin.pubkey(),
+        usdc_mint,
         60,
         env.treasury.pubkey(),
         50,
@@ -63,6 +67,7 @@ fn req_01_initialize_config() {
     assert_eq!(config.admin, admin.pubkey());
     assert_eq!(config.cooldown, 60);
     assert_eq!(config.treasury, env.treasury.pubkey());
+    assert_eq!(config.usdc_mint, usdc_mint);
     assert_eq!(config.deposit_fee_bps, 50);
     assert_eq!(config.performance_fee_bps, 1_000);
     assert_eq!(config.treasury_perf_share_bps, 2_000);
@@ -72,15 +77,17 @@ fn req_01_initialize_config() {
 fn req_02_refuse_double_initialize() {
     // Given: an already-initialised platform (cooldown = 60) and a second wallet
     let mut env = TestEnv::new();
-    env.init_default_config();
+    let usdc_mint = env.init_default_config();
     let admin = env.admin.insecure_clone();
     let attacker = env.create_funded_user();
 
     // When: either the admin or another wallet tries to initialise again
-    let ix_admin = initialize_config_ix(admin.pubkey(), 999, attacker.pubkey(), 0, 0, 0);
+    let ix_admin =
+        initialize_config_ix(admin.pubkey(), usdc_mint, 999, attacker.pubkey(), 0, 0, 0);
     let res_admin = env.send_ix(ix_admin, &admin, &[&admin]);
 
-    let ix_attacker = initialize_config_ix(attacker.pubkey(), 999, attacker.pubkey(), 0, 0, 0);
+    let ix_attacker =
+        initialize_config_ix(attacker.pubkey(), usdc_mint, 999, attacker.pubkey(), 0, 0, 0);
     let res_attacker = env.send_ix(ix_attacker, &attacker, &[&attacker]);
 
     // Then: both attempts are refused and the original Config settings are unchanged
@@ -99,31 +106,45 @@ fn req_47_initialize_refuses_invalid_fees_and_cooldown() {
     let mut env = TestEnv::new();
     let admin = env.admin.insecure_clone();
     let treasury = env.treasury.pubkey();
+    let usdc_mint = env.create_mint(6);
+    let bad_usdc_decimals = env.create_mint(9);
 
     // When / Then: each fee rate above its safety cap fails with InvalidFeeConfig
-    let bad_deposit = initialize_config_ix(admin.pubkey(), 60, treasury, 1_001, 1_000, 2_000);
+    let bad_deposit =
+        initialize_config_ix(admin.pubkey(), usdc_mint, 60, treasury, 1_001, 1_000, 2_000);
     assert_tend_error(
         env.send_ix(bad_deposit, &admin, &[&admin]),
         TendError::InvalidFeeConfig,
     );
 
-    let bad_perf = initialize_config_ix(admin.pubkey(), 60, treasury, 50, 5_001, 2_000);
+    let bad_perf =
+        initialize_config_ix(admin.pubkey(), usdc_mint, 60, treasury, 50, 5_001, 2_000);
     assert_tend_error(
         env.send_ix(bad_perf, &admin, &[&admin]),
         TendError::InvalidFeeConfig,
     );
 
-    let bad_split = initialize_config_ix(admin.pubkey(), 60, treasury, 50, 1_000, 10_001);
+    let bad_split =
+        initialize_config_ix(admin.pubkey(), usdc_mint, 60, treasury, 50, 1_000, 10_001);
     assert_tend_error(
         env.send_ix(bad_split, &admin, &[&admin]),
         TendError::InvalidFeeConfig,
     );
 
     // When / Then: a negative cooldown fails with InvalidCooldown
-    let bad_cooldown = initialize_config_ix(admin.pubkey(), -1, treasury, 50, 1_000, 2_000);
+    let bad_cooldown =
+        initialize_config_ix(admin.pubkey(), usdc_mint, -1, treasury, 50, 1_000, 2_000);
     assert_tend_error(
         env.send_ix(bad_cooldown, &admin, &[&admin]),
         TendError::InvalidCooldown,
+    );
+
+    // When / Then: a non-6-decimal USDC mint fails with InvalidAssetAccount (C-1)
+    let bad_usdc =
+        initialize_config_ix(admin.pubkey(), bad_usdc_decimals, 60, treasury, 50, 1_000, 2_000);
+    assert_tend_error(
+        env.send_ix(bad_usdc, &admin, &[&admin]),
+        TendError::InvalidAssetAccount,
     );
 
     // Then: no Config account was created

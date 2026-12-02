@@ -73,8 +73,7 @@ fn create_vault_ix(
 fn req_07_45_create_vault() {
     // Given: initialised platform, USDC mint, 4 approved assets, and a creator wallet
     let mut env = TestEnv::new();
-    env.init_default_config();
-    let usdc_mint = env.create_mint(6);
+    let usdc_mint = env.init_default_config();
     let mints = [
         env.create_mint(6),
         env.create_mint(8),
@@ -126,8 +125,7 @@ fn req_07_45_create_vault() {
 fn req_08_39_refuse_invalid_assets() {
     // Given: initialised platform, USDC mint, 4 approved mints, 1 unapproved mint, and 1 removed mint
     let mut env = TestEnv::new();
-    env.init_default_config();
-    let usdc_mint = env.create_mint(6);
+    let usdc_mint = env.init_default_config();
     let m0 = env.create_mint(6);
     let m1 = env.create_mint(6);
     let m2 = env.create_mint(6);
@@ -154,8 +152,26 @@ fn req_08_39_refuse_invalid_assets() {
     );
     env.send_ix(remove_ix, &admin, &[&admin]).unwrap();
 
-    // Also approve USDC on the allowlist to prove create_vault still blocks USDC itself (RT-07)
-    env.approve_asset(usdc_mint);
+    // C-1 / RT-07: Admin cannot approve config.usdc_mint as a basket asset
+    let approve_usdc_ix = Instruction::new_with_bytes(
+        tend::id(),
+        &tend::instruction::ApproveAsset {}.data(),
+        tend::accounts::ApproveAsset {
+            admin: admin.pubkey(),
+            config: config_pda(),
+            mint: usdc_mint,
+            price_feed: common::price_feed_pda(&usdc_mint),
+            approved_asset: approved_asset_pda(&usdc_mint),
+            system_program: system_program::ID,
+        }
+        .to_account_metas(None),
+    );
+    assert_tend_error(
+        env.send_ix(approve_usdc_ix, &admin, &[&admin]),
+        TendError::InvalidAssetAccount,
+    );
+
+    let fake_usdc = env.create_mint(6);
 
     let creator = env.create_funded_user();
     let treasury = env.treasury.pubkey();
@@ -211,6 +227,20 @@ fn req_08_39_refuse_invalid_assets() {
         TendError::AssetNotApproved,
     );
 
+    // When / Then: 6) Fake / attacker usdc_mint (C-1) -> InvalidAssetAccount
+    let ix_fake_usdc = create_vault_ix(
+        creator.pubkey(),
+        treasury,
+        fake_usdc,
+        1,
+        weights,
+        &[m0, m1, m2, m3],
+    );
+    assert_tend_error(
+        env.send_ix(ix_fake_usdc, &creator, &[&creator]),
+        TendError::InvalidAssetAccount,
+    );
+
     // Then: no vault was created
     assert!(env.svm.get_account(&vault_pda(&creator.pubkey(), 1)).is_none());
 }
@@ -219,8 +249,7 @@ fn req_08_39_refuse_invalid_assets() {
 fn req_09_refuse_invalid_weights() {
     // Given: initialised platform, USDC mint, 4 approved mints, and a creator
     let mut env = TestEnv::new();
-    env.init_default_config();
-    let usdc_mint = env.create_mint(6);
+    let usdc_mint = env.init_default_config();
     let mints = [
         env.create_mint(6),
         env.create_mint(6),
@@ -274,8 +303,7 @@ fn req_09_refuse_invalid_weights() {
 fn req_48_share_mint_extensions_and_non_transferable() {
     // Given: a newly created Creator 4 vault
     let mut env = TestEnv::new();
-    env.init_default_config();
-    let usdc_mint = env.create_mint(6);
+    let usdc_mint = env.init_default_config();
     let mints = [
         env.create_mint(6),
         env.create_mint(6),
@@ -351,8 +379,7 @@ fn req_48_share_mint_extensions_and_non_transferable() {
 fn oq2_create_vault_when_creator_is_treasury() {
     // Given: the treasury wallet itself acts as the vault creator (creator_shares == treasury_shares)
     let mut env = TestEnv::new();
-    env.init_default_config();
-    let usdc_mint = env.create_mint(6);
+    let usdc_mint = env.init_default_config();
     let mints = [
         env.create_mint(6),
         env.create_mint(6),

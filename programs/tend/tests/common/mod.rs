@@ -138,9 +138,10 @@ impl TestEnv {
         mint.pubkey()
     }
 
-    /// Initialize `Config` with standard test defaults:
+    /// Initialize `Config` with a newly created 6-decimal test USDC mint and standard defaults:
     /// cooldown = 60s, deposit_fee = 50 bps (0.50%), perf_fee = 1000 bps (10%), treasury_split = 2000 bps (20%).
-    pub fn init_default_config(&mut self) {
+    pub fn init_default_config(&mut self) -> Pubkey {
+        let usdc_mint = self.create_mint(6);
         let ix = Instruction::new_with_bytes(
             tend::id(),
             &tend::instruction::InitializeConfig {
@@ -153,6 +154,7 @@ impl TestEnv {
             .data(),
             tend::accounts::InitializeConfig {
                 admin: self.admin.pubkey(),
+                usdc_mint,
                 config: config_pda(),
                 system_program: system_program::ID,
             }
@@ -161,6 +163,7 @@ impl TestEnv {
         let admin = self.admin.insecure_clone();
         self.send_ix(ix, &admin, &[&admin])
             .expect("init_default_config should succeed");
+        usdc_mint
     }
 
     /// Approve an SPL mint via `IX-02` as `self.admin`.

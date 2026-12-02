@@ -39,6 +39,12 @@ pub struct ApproveAsset<'info> {
 
 impl<'info> ApproveAsset<'info> {
     pub fn approve_asset(&mut self, bumps: &ApproveAssetBumps) -> Result<()> {
+        // Block approving the platform's USDC mint as a basket asset (C-1 / RT-07).
+        require_keys_neq!(
+            self.mint.key(),
+            self.config.usdc_mint,
+            TendError::InvalidAssetAccount
+        );
         self.approved_asset.set_inner(ApprovedAsset {
             mint: self.mint.key(),
             price_feed: self.price_feed.key(),

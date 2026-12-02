@@ -15,6 +15,8 @@ pub struct Config {
     pub cooldown: i64,
     // The Tend treasury wallet address
     pub treasury: Pubkey,
+    // Official USDC deposit mint (6 decimals) enforced on every vault
+    pub usdc_mint: Pubkey,
     // Fee for deposits
     pub deposit_fee_bps: u16,
     // Performance fee on profits

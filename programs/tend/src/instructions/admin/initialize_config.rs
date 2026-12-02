@@ -1,4 +1,5 @@
 use anchor_lang::prelude::*;
+use anchor_spl::token::Mint;
 
 use crate::state::*;
 use crate::constants::*;
@@ -9,6 +10,8 @@ pub struct InitializeConfig<'info> {
     // The admin needs to pay to create config
     #[account(mut)]
     pub admin: Signer<'info>,
+    // Official 6-decimal USDC mint enforced across all vaults (C-1)
+    pub usdc_mint: Account<'info, Mint>,
     // Create a new config account
     #[account(
         init, 
@@ -31,6 +34,11 @@ impl <'info> InitializeConfig<'info> {
         treasury_perf_share_bps: u16,
         bumps: &InitializeConfigBumps,
     ) -> Result<()> {
+        // USDC deposit mint must match share decimals (6) so 1:1 initial share pricing holds
+        require!(
+            self.usdc_mint.decimals == SHARE_DECIMALS,
+            TendError::InvalidAssetAccount
+        );
         // Cooldown cannot be negative
         require!(cooldown >= 0, TendError::InvalidCooldown);
         // Enforce safety caps on deposit fee
@@ -45,6 +53,7 @@ impl <'info> InitializeConfig<'info> {
             admin: self.admin.key(),
             cooldown,
             treasury,
+            usdc_mint: self.usdc_mint.key(),
             deposit_fee_bps,
             performance_fee_bps,
             treasury_perf_share_bps,

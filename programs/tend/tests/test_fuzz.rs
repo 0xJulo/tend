@@ -65,9 +65,8 @@ struct FuzzWorld {
 impl FuzzWorld {
     fn new(decimals: [u8; 4], initial_prices: [u64; 4]) -> Self {
         let mut env = TestEnv::new();
-        env.init_default_config(); // 60s cooldown, 0.5% deposit fee, 10% perf fee (80/20)
+        let usdc_mint = env.init_default_config(); // 60s cooldown, 0.5% deposit fee, 10% perf fee (80/20)
 
-        let usdc_mint = env.create_mint(6);
         let mints = [
             env.create_mint(decimals[0]),
             env.create_mint(decimals[1]),

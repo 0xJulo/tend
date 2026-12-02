@@ -60,6 +60,7 @@ pub struct CreateVault<'info> {
         dup,
     )]
     pub treasury_shares: UncheckedAccount<'info>,
+    #[account(address = config.usdc_mint @ TendError::InvalidAssetAccount)]
     pub usdc_mint: Account<'info, Mint>,
     pub token_program: Program<'info, Token>,
     pub token_2022_program: Program<'info, Token2022>,

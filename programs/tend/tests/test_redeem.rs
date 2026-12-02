@@ -36,7 +36,7 @@ struct RedeemFixture {
 impl RedeemFixture {
     fn new(reserve_usdc_amount: u64) -> Self {
         let mut env = TestEnv::new();
-        env.init_default_config();
+        let usdc_mint = env.init_default_config();
 
         // Set deposit_fee_bps = 0 so deposits mint 1:1 shares cleanly while keeping 10% perf fee (80/20).
         let admin = env.admin.insecure_clone();
@@ -59,7 +59,6 @@ impl RedeemFixture {
         );
         env.send_ix(fee_ix, &admin, &[&admin]).unwrap();
 
-        let usdc_mint = env.create_mint(6);
         let mints = [
             env.create_mint(6),
             env.create_mint(6),

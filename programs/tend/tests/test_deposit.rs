@@ -40,9 +40,8 @@ impl DepositFixture {
         reserve_amounts: [u64; 4],
     ) -> Self {
         let mut env = TestEnv::new();
-        env.init_default_config();
+        let usdc_mint = env.init_default_config();
 
-        let usdc_mint = env.create_mint(6);
         let mints = [
             env.create_mint(decimals[0]),
             env.create_mint(decimals[1]),
