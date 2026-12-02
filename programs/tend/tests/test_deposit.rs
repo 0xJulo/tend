@@ -24,6 +24,7 @@ use tend::{
 /// assets, a funded Reserve PDA, and a newly created Creator 4 vault.
 struct DepositFixture {
     env: TestEnv,
+    creator: Keypair,
     usdc_mint: Pubkey,
     mints: [Pubkey; 4],
     vault: Pubkey,
@@ -68,6 +69,7 @@ impl DepositFixture {
 
         Self {
             env,
+            creator,
             usdc_mint,
             mints,
             vault,
@@ -408,4 +410,85 @@ fn refuse_fake_vault_and_reserve_atas() {
         fx.env.send_ix(bad_reserve_ix, &alice, &[&alice]),
         TendError::InvalidAssetAccount,
     );
+}
+
+#[test]
+fn h2_fee_recipient_deposit_after_earning_fees_initializes_user_position() {
+    // Given: Alice deposits $100, prices rise to $1.50, and Alice redeems so Creator earns fee shares
+    // BEFORE Creator ever has a UserPosition PDA (`old_shares > 0` while `user_position` is new).
+    let mut fx = DepositFixture::new([6; 4], [1_000_000; 4], [2_500; 4], [10_000_000_000; 4]);
+    fx.set_deposit_fee_bps(0);
+    fx.env.fund_spl(&reserve_pda(), &fx.usdc_mint, 1_000_000_000);
+
+    let alice = fx.funded_depositor(100_000_000);
+    let dep_ix = fx.deposit_ix(alice.pubkey(), 100_000_000, 0);
+    fx.env.send_ix(dep_ix, &alice, &[&alice]).unwrap();
+
+    for mint in fx.mints {
+        fx.env.set_price(mint, 1_500_000);
+    }
+
+    // Alice redeems 50 shares -> Creator receives performance fee shares while holding no UserPosition
+    let reserve = reserve_pda();
+    let treasury = fx.env.treasury.pubkey();
+    let mut redeem_accounts = tend::accounts::RedeemCash {
+        user: alice.pubkey(),
+        config: config_pda(),
+        vault: fx.vault,
+        share_mint: fx.share_mint,
+        user_shares: token_2022_ata(&alice.pubkey(), &fx.share_mint),
+        user_position: Some(user_position_pda(&fx.vault, &alice.pubkey())),
+        user_usdc: spl_ata(&alice.pubkey(), &fx.usdc_mint),
+        creator_shares: token_2022_ata(&fx.creator.pubkey(), &fx.share_mint),
+        treasury_shares: token_2022_ata(&treasury, &fx.share_mint),
+        reserve,
+        reserve_usdc: fx.reserve_usdc,
+        token_program: anchor_spl::token::ID,
+        token_2022_program: anchor_spl::token_2022::ID,
+    }
+    .to_account_metas(None);
+    for mint in fx.mints {
+        redeem_accounts.push(AccountMeta::new_readonly(approved_asset_pda(&mint), false));
+        redeem_accounts.push(AccountMeta::new_readonly(price_feed_pda(&mint), false));
+        redeem_accounts.push(AccountMeta::new(spl_ata(&fx.vault, &mint), false));
+        redeem_accounts.push(AccountMeta::new(spl_ata(&reserve, &mint), false));
+    }
+    let redeem_ix = Instruction::new_with_bytes(
+        tend::id(),
+        &tend::instruction::RedeemCash {
+            shares: 50_000_000,
+            min_usdc_out: 0,
+        }
+        .data(),
+        redeem_accounts,
+    );
+    fx.env.send_ix(redeem_ix, &alice, &[&alice]).unwrap();
+
+    let creator = fx.creator.insecure_clone();
+    assert!(
+        fx.env
+            .token_2022_balance(&token_2022_ata(&creator.pubkey(), &fx.share_mint))
+            > 0
+    );
+    assert!(fx
+        .env
+        .svm
+        .get_account(&user_position_pda(&fx.vault, &creator.pubkey()))
+        .is_none());
+
+    // When: Creator now deposits $100 USDC into the vault
+    fx.env.fund_spl(&creator.pubkey(), &fx.usdc_mint, 100_000_000);
+    let creator_dep = fx.deposit_ix(creator.pubkey(), 100_000_000, 0);
+    fx.env
+        .send_ix(creator_dep, &creator, &[&creator])
+        .expect("creator deposit after earning fee shares should succeed");
+
+    // Then: Creator's newly created UserPosition has valid vault, user, bump, and entry HWM (H-2)
+    let pos: UserPosition = fx
+        .env
+        .fetch_account(&user_position_pda(&fx.vault, &creator.pubkey()));
+    assert_eq!(pos.vault, fx.vault);
+    assert_eq!(pos.user, creator.pubkey());
+    assert_ne!(pos.bump, 0);
+    assert_eq!(pos.high_water_mark, 1_499_999);
 }

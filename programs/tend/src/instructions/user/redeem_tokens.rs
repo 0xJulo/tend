@@ -49,7 +49,7 @@ pub struct RedeemTokens<'info> {
         bump = user_position.bump,
     )]
     pub user_position: Option<Account<'info, UserPosition>>,
-    /// Creator's Token-2022 share ATA receiving creator performance fee shares.
+    /// CHECK: Verified as creator's derived Token-2022 share ATA; only written by `mint_to` if `creator_fee_shares > 0` (H-3).
     #[account(
         mut,
         dup,
@@ -59,8 +59,8 @@ pub struct RedeemTokens<'info> {
             &token_2022_program.key(),
         ) @ TendError::InvalidAssetAccount,
     )]
-    pub creator_shares: InterfaceAccount<'info, InterfaceTokenAccount>,
-    /// Treasury's Token-2022 share ATA receiving treasury performance fee shares.
+    pub creator_shares: UncheckedAccount<'info>,
+    /// CHECK: Verified as treasury's derived Token-2022 share ATA; only written by `mint_to` if `treasury_fee_shares > 0` (H-3).
     #[account(
         mut,
         dup,
@@ -70,7 +70,7 @@ pub struct RedeemTokens<'info> {
             &token_2022_program.key(),
         ) @ TendError::InvalidTreasuryAccount,
     )]
-    pub treasury_shares: InterfaceAccount<'info, InterfaceTokenAccount>,
+    pub treasury_shares: UncheckedAccount<'info>,
     pub token_program: Program<'info, Token>,
     pub token_2022_program: Program<'info, Token2022>,
     pub associated_token_program: Program<'info, AssociatedToken>,

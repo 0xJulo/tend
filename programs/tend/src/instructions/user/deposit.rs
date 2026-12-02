@@ -219,9 +219,10 @@ impl<'info> Deposit<'info> {
         // Read the user's pre-deposit share balance (Anchor hasn't reloaded user_shares after mint_to).
         let old_shares = self.user_shares.amount;
         let pos = &mut self.user_position;
+        let is_new = pos.vault == Pubkey::default();
 
-        if old_shares == 0 {
-            // First deposit (or re-entry from 0 shares): set fresh baseline and current Thursday week.
+        if is_new || old_shares == 0 {
+            // Brand-new UserPosition or re-entry from 0 shares: populate all fields and fresh baseline (H-2).
             pos.vault = self.vault.key();
             pos.user = self.user.key();
             pos.high_water_mark = entry_price;

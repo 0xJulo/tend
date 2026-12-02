@@ -481,3 +481,55 @@ fn req_13_15_25_28_29_51_redeem_refusals() {
         100_000_000
     );
 }
+
+#[test]
+fn h3_zero_fee_redemptions_succeed_when_rotated_treasury_share_ata_missing() {
+    // Given: Alice deposits $100 at $1.00, then admin rotates config.treasury to a new wallet
+    // whose Token-2022 share ATA has NOT been created yet.
+    let mut fx = RedeemFixture::new(1_000_000_000);
+    let alice = fx.deposit_as_new_user(100_000_000);
+    let new_treasury = fx.env.create_funded_user();
+
+    let admin = fx.env.admin.insecure_clone();
+    let rotate_ix = Instruction::new_with_bytes(
+        tend::id(),
+        &tend::instruction::UpdateConfig {
+            new_admin: None,
+            new_cooldown: None,
+            new_treasury: Some(new_treasury.pubkey()),
+            new_deposit_fee_bps: None,
+            new_performance_fee_bps: None,
+            new_treasury_perf_share_bps: None,
+        }
+        .data(),
+        tend::accounts::UpdateConfig {
+            admin: admin.pubkey(),
+            config: config_pda(),
+        }
+        .to_account_metas(None),
+    );
+    fx.env.send_ix(rotate_ix, &admin, &[&admin]).unwrap();
+    assert!(fx
+        .env
+        .svm
+        .get_account(&token_2022_ata(&new_treasury.pubkey(), &fx.share_mint))
+        .is_none());
+
+    // Replace fixture's treasury keypair so redeem helpers derive the rotated treasury ATA.
+    fx.env.treasury = new_treasury;
+    let pos_key = user_position_pda(&fx.vault, &alice.pubkey());
+
+    // When: Alice redeems 50 shares for CASH at HWM (0 perf fee) -> succeeds despite missing ATA (H-3)
+    let cash_ix = fx.redeem_cash_ix(alice.pubkey(), Some(pos_key), 50_000_000, 50_000_000);
+    fx.env
+        .send_ix(cash_ix, &alice, &[&alice])
+        .expect("0-fee redeem_cash should succeed even if rotated treasury ATA is missing");
+
+    // And: Alice redeems remaining 50 shares for TOKENS at HWM (0 perf fee) -> also succeeds (H-3)
+    let tok_ix = fx.redeem_tokens_ix(alice.pubkey(), Some(pos_key), 50_000_000);
+    fx.env
+        .send_ixs(&[set_cu_limit_ix(400_000), tok_ix], &alice, &[&alice])
+        .expect("0-fee redeem_tokens should succeed even if rotated treasury ATA is missing");
+
+    assert_eq!(fx.env.token_2022_supply(&fx.share_mint), 0);
+}

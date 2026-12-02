@@ -53,7 +53,7 @@ pub struct RedeemCash<'info> {
         token::authority = user,
     )]
     pub user_usdc: Account<'info, TokenAccount>,
-    /// Creator's Token-2022 share ATA receiving creator performance fee shares.
+    /// CHECK: Verified as creator's derived Token-2022 share ATA; only written by `mint_to` if `creator_fee_shares > 0` (H-3).
     #[account(
         mut,
         dup,
@@ -63,8 +63,8 @@ pub struct RedeemCash<'info> {
             &token_2022_program.key(),
         ) @ TendError::InvalidAssetAccount,
     )]
-    pub creator_shares: InterfaceAccount<'info, InterfaceTokenAccount>,
-    /// Treasury's Token-2022 share ATA receiving treasury performance fee shares.
+    pub creator_shares: UncheckedAccount<'info>,
+    /// CHECK: Verified as treasury's derived Token-2022 share ATA; only written by `mint_to` if `treasury_fee_shares > 0` (H-3).
     #[account(
         mut,
         dup,
@@ -74,7 +74,7 @@ pub struct RedeemCash<'info> {
             &token_2022_program.key(),
         ) @ TendError::InvalidTreasuryAccount,
     )]
-    pub treasury_shares: InterfaceAccount<'info, InterfaceTokenAccount>,
+    pub treasury_shares: UncheckedAccount<'info>,
     /// CHECK: Data-less Reserve PDA (`["reserve"]`) signing the USDC payout.
     #[account(seeds = [RESERVE_SEED], bump)]
     pub reserve: UncheckedAccount<'info>,
