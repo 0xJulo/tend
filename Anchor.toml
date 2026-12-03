@@ -9,8 +9,11 @@ skip-lint = false
 [programs.localnet]
 tend = "7NW4YgCrjiG15JzKg27jp4JgVL5WpAatTzZ9QTqFp5r7"
 
+[programs.devnet]
+tend = "7NW4YgCrjiG15JzKg27jp4JgVL5WpAatTzZ9QTqFp5r7"
+
 [provider]
-cluster = "localnet"
+cluster = "devnet"
 wallet = "~/.config/solana/id.json"
 
 [scripts]

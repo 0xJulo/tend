@@ -1,0 +1,75 @@
+{
+  "cluster": "devnet",
+  "programId": "7NW4YgCrjiG15JzKg27jp4JgVL5WpAatTzZ9QTqFp5r7",
+  "admin": "J4Sz4R2VLXtSUDbEU3DgquErLyWX8n3VR7tBozfPicUv",
+  "treasury": "J4Sz4R2VLXtSUDbEU3DgquErLyWX8n3VR7tBozfPicUv",
+  "config": "J7zdxbRWW4Y7avdYxKDT5ECef9jXMzrpZxJtnnCYCfsT",
+  "reserve": "3f61WVfSWdV2REgXdym2HEQ5ELA8yBZAAHjh7JbnFf25",
+  "usdcMint": "HQDXZHAQixTQcr2mkyRsA5Z1rqThQMeKJam9EqW66PjD",
+  "assets": [
+    {
+      "symbol": "tSOL",
+      "name": "Test Solana",
+      "mint": "3AsLt1zz2Z84amibg4kVLYh4ahWbfoePYUyEU2y9PH11",
+      "decimals": 9,
+      "initialPriceUsdc": 150,
+      "priceFeed": "QuYJEm6duarxGRNzin7UVqDAr24LT4x2QKLkxB3aSrP",
+      "approvedAsset": "3CFUNsnZF4FRZwJwKsqpXaRbMNDchT4dhmYdwaHA1X79"
+    },
+    {
+      "symbol": "tJUP",
+      "name": "Test Jupiter",
+      "mint": "AeJmys5ZRkkpeYvWiq1kv2HU5Hi9vNNrN9mRqzJzXNGu",
+      "decimals": 6,
+      "initialPriceUsdc": 1,
+      "priceFeed": "9qtDdBnQQSPounhcnWzK5gtdGC2vZWERhjvj5PXboVHp",
+      "approvedAsset": "6E8EZSLToN8QQj5KHC5Mmr1EaYhpLExMXvHEFNzQkFJi"
+    },
+    {
+      "symbol": "tWIF",
+      "name": "Test dogwifhat",
+      "mint": "8VoS7K9JMUPbrTpCRSWvZH3TPteXsvc6ShLBPHaJQuth",
+      "decimals": 6,
+      "initialPriceUsdc": 2.5,
+      "priceFeed": "DHfgG5amPmHFFfHqf5C4utt346N1KuqAQ2BWtMRKyKD7",
+      "approvedAsset": "kBF2a7MKJktV8hmibDxkFNe95mbEycW9c2VjgVppDJG"
+    },
+    {
+      "symbol": "tPYTH",
+      "name": "Test Pyth",
+      "mint": "9ZZApbtBVaus5yq9P3CZcNqHdgwVGdnywmumWhb7p1um",
+      "decimals": 6,
+      "initialPriceUsdc": 0.4,
+      "priceFeed": "7WoQdpM3MMk4EKW33HAU3SvkjkXrUCkkhUv7tL3kjinE",
+      "approvedAsset": "FuxJpAgdT4sVnCh9FgVAugCAs1Q7qP1F6Hhpmv2mnhbU"
+    }
+  ],
+  "vaults": [
+    {
+      "vaultId": 1,
+      "name": "Solana Core",
+      "creator": "J4Sz4R2VLXtSUDbEU3DgquErLyWX8n3VR7tBozfPicUv",
+      "vault": "Ds3mQBPGGxQzAdysAUbo33QQbEtr9Emd4HbdVd1oQBAP",
+      "shareMint": "6G2NVFU4Lzfoey9v7638LfSkaR8sdDbvcgAv9KCCojNW",
+      "weightsBps": [
+        4000,
+        3000,
+        2000,
+        1000
+      ]
+    },
+    {
+      "vaultId": 2,
+      "name": "Equal Split",
+      "creator": "J4Sz4R2VLXtSUDbEU3DgquErLyWX8n3VR7tBozfPicUv",
+      "vault": "5WCJvs7A9PtUa45ez8koopFnQUYZsdXz3K2YM5p9Ppn4",
+      "shareMint": "BvjZkeJVdwyVx6etdhAPmXShhqaZuxzyK2TuCMwhhm7c",
+      "weightsBps": [
+        2500,
+        2500,
+        2500,
+        2500
+      ]
+    }
+  ]
+}
