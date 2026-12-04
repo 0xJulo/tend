@@ -7,10 +7,20 @@ test-ledger
 .yarn
 .surfpool
 
-# Frontend build output
+# Frontend build output & Next.js
 .next/
+app/out/
+app/build/
 dist/
 .turbo/
+.vercel
+*.tsbuildinfo
+next-env.d.ts
+*.pem
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
 
 # Secrets & keypairs
 .env
