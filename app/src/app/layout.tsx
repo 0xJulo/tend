@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Instrument_Sans, Inter } from "next/font/google";
 import { Providers } from "./providers";
+import { Navbar } from "@/components/layout/Navbar";
 import "./globals.css";
 
 const instrumentSans = Instrument_Sans({
@@ -28,7 +29,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${instrumentSans.variable} ${inter.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-tend-bg text-tend-text font-sans">
-        <Providers>{children}</Providers>
+        <Providers>
+          <Navbar />
+          <main className="flex-1 w-full">{children}</main>
+        </Providers>
       </body>
     </html>
   );

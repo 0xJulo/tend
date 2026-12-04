@@ -31,3 +31,4 @@ yarn-error.log*
 # Local docs & agent rules
 docs/
 GEMINI.md
+AGENTS.md
