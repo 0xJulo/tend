@@ -1,26 +1,40 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+  /* Tend Brand & Surface Palette (synced with Figma Tend/* styles) */
+  --color-tend-bg: #131519;
+  --color-tend-card: #1c1f25;
+  --color-tend-card-border: rgba(255, 255, 255, 0.05);
+  --color-tend-panel: #252930;
+  --color-tend-border: #3a3c42;
+  --color-tend-chip: #2a2d32;
+  --color-tend-chip-active: #373a3e;
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-tend-accent: #a6f26b;
+  --color-tend-ink: #0e100f;
+  --color-tend-text: #ffffff;
+  --color-tend-nav-text: #f3f5f2;
+  --color-tend-muted: #8f8f8f;
+  --color-tend-axis: #8b918c;
+  --color-tend-creator: #21e9ff;
+
+  /* Monotonic 4-asset Creator 4 greens */
+  --color-tend-green-1: #c2f78f;
+  --color-tend-green-2: #8fe065;
+  --color-tend-green-3: #4db85c;
+  --color-tend-green-4: #1f7a4d;
+
+  /* Semantic warning / fee callout */
+  --color-tend-warn: #f2c25b;
+  --color-tend-warn-bg: #3a3118;
+
+  /* Typography */
+  --font-sans: var(--font-instrument-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-ui: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--color-tend-bg);
+  color: var(--color-tend-text);
+  font-family: var(--font-sans);
 }
