@@ -88,7 +88,7 @@ export default function VaultDetailPage() {
 
   if (isLoading) {
     return (
-      <div className="mx-auto max-w-[1622px] px-6 pt-6 pb-16">
+      <div className="w-full px-6 lg:px-10 pt-6 pb-16">
         <div className="grid grid-cols-1 lg:grid-cols-[1fr_440px] gap-5 animate-pulse">
           <TendCard className="h-[740px] p-6" />
           <div className="flex flex-col gap-4">
@@ -102,7 +102,7 @@ export default function VaultDetailPage() {
 
   if (isError || !vault) {
     return (
-      <div className="mx-auto max-w-[1622px] px-6 pt-8 pb-16">
+      <div className="w-full px-6 lg:px-10 pt-8 pb-16">
         <TendCard className="p-8 flex flex-col items-start gap-3">
           <p className="text-[20px] font-semibold text-tend-warn">
             Could not load vault on Devnet
@@ -194,7 +194,7 @@ export default function VaultDetailPage() {
   const deltaPerShare = vault.sharePrice - 1.0;
 
   return (
-    <div className="mx-auto max-w-[1622px] px-6 pt-3 pb-16">
+    <div className="w-full px-6 lg:px-10 pt-3 pb-16">
       {/* Breadcrumb bar */}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-[13px] text-tend-muted">
         <Link

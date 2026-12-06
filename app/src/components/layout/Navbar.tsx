@@ -4,7 +4,6 @@ import { Suspense, useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useClient } from "@solana/react";
-import { useQueryClient } from "@tanstack/react-query";
 import {
   useConnect,
   useConnectedWallet,
@@ -27,7 +26,6 @@ function shortenAddress(addr: string) {
 
 function WalletButton() {
   const client = useClient<AppClient>();
-  const queryClient = useQueryClient();
   const wallets = useWallets(client);
   const connected = useConnectedWallet(client);
   const { dispatch: connect, isRunning: isConnecting } = useConnect(client);
@@ -36,39 +34,7 @@ function WalletButton() {
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [faucetState, setFaucetState] = useState<
-    "idle" | "loading" | "done" | "error"
-  >("idle");
-  const [faucetError, setFaucetError] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
-
-  async function handleClaimFaucet(walletAddress: string) {
-    setFaucetState("loading");
-    setFaucetError(null);
-    try {
-      const res = await fetch("/api/faucet", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ wallet: walletAddress }),
-      });
-      const data = (await res.json()) as { error?: string };
-      if (!res.ok) {
-        throw new Error(data.error ?? "Faucet request failed");
-      }
-      setFaucetState("done");
-      await queryClient.invalidateQueries({ queryKey: ["tend", "usdc-balance"] });
-      setTimeout(() => setFaucetState("idle"), 2500);
-    } catch (err) {
-      setFaucetState("error");
-      setFaucetError(
-        err instanceof Error ? err.message : "Could not claim Test USDC",
-      );
-      setTimeout(() => {
-        setFaucetState("idle");
-        setFaucetError(null);
-      }, 4000);
-    }
-  }
 
   useEffect(() => {
     function handleOutside(e: MouseEvent) {
@@ -83,93 +49,50 @@ function WalletButton() {
   if (connected) {
     const addr = connected.account.address;
     return (
-      <div className="flex items-center gap-2.5">
+      <div className="relative" ref={menuRef}>
         <button
           type="button"
-          disabled={faucetState === "loading"}
-          onClick={() => handleClaimFaucet(addr)}
-          title={faucetError ?? "Mint 1,000 Devnet Test USDC to your wallet"}
-          className={`hidden sm:inline-flex h-10 items-center justify-center rounded-full border px-3.5 font-ui text-[12px] font-semibold transition cursor-pointer disabled:opacity-60 ${
-            faucetState === "done"
-              ? "bg-tend-accent border-tend-accent text-tend-ink"
-              : faucetState === "error"
-                ? "bg-tend-warn-bg border-tend-warn/50 text-tend-warn"
-                : "bg-tend-chip border-tend-border text-tend-accent hover:bg-tend-chip-active"
-          }`}
+          onClick={() => setMenuOpen((o) => !o)}
+          className="inline-flex h-10 items-center gap-2 rounded-full bg-tend-chip border border-tend-border px-4 font-ui text-[13px] font-semibold text-tend-text hover:bg-tend-chip-active transition cursor-pointer"
         >
-          {faucetState === "loading"
-            ? "Minting…"
-            : faucetState === "done"
-              ? "✓ +1,000 Test USDC"
-              : faucetState === "error"
-                ? "Faucet error"
-                : "+ 1,000 Test USDC"}
+          <span className="h-1.5 w-1.5 rounded-full bg-tend-accent" />
+          <span className="tabular-nums">{shortenAddress(addr)}</span>
         </button>
 
-        <div className="relative" ref={menuRef}>
-          <button
-            type="button"
-            onClick={() => setMenuOpen((o) => !o)}
-            className="inline-flex h-10 items-center gap-2 rounded-full bg-tend-chip border border-tend-border px-4 font-ui text-[13px] font-semibold text-tend-text hover:bg-tend-chip-active transition cursor-pointer"
-          >
-            <span className="h-1.5 w-1.5 rounded-full bg-tend-accent" />
-            <span className="tabular-nums">{shortenAddress(addr)}</span>
-          </button>
-
-          {menuOpen && (
-            <div className="absolute right-0 mt-2 w-60 rounded-[14px] bg-tend-card border border-tend-border p-2 shadow-2xl z-50">
-              <div className="px-3 py-2 border-b border-tend-border/60">
-                <p className="text-[11px] font-ui text-tend-muted">
-                  Connected via {connected.wallet.name}
-                </p>
-                <p className="text-[13px] font-medium text-tend-text tabular-nums truncate mt-0.5">
-                  {shortenAddress(addr)}
-                </p>
-              </div>
-              <button
-                type="button"
-                disabled={faucetState === "loading"}
-                onClick={() => handleClaimFaucet(addr)}
-                className="mt-1 flex w-full items-center justify-between rounded-[8px] px-3 py-2 text-[13px] font-medium text-tend-accent hover:bg-tend-panel transition cursor-pointer disabled:opacity-60"
-              >
-                <span>
-                  {faucetState === "loading"
-                    ? "Minting Test USDC…"
-                    : faucetState === "done"
-                      ? "✓ Minted 1,000 Test USDC"
-                      : "Claim 1,000 Test USDC"}
-                </span>
-              </button>
-              {faucetError && (
-                <p className="px-3 py-1 text-[11px] text-tend-warn leading-snug">
-                  {faucetError}
-                </p>
-              )}
-              <button
-                type="button"
-                onClick={() => {
-                  navigator.clipboard?.writeText(addr);
-                  setCopied(true);
-                  setTimeout(() => setCopied(false), 1500);
-                }}
-                className="flex w-full items-center justify-between rounded-[8px] px-3 py-2 text-[13px] text-tend-text hover:bg-tend-panel transition cursor-pointer"
-              >
-                <span>{copied ? "Copied!" : "Copy address"}</span>
-              </button>
-              <button
-                type="button"
-                disabled={isDisconnecting}
-                onClick={() => {
-                  disconnect();
-                  setMenuOpen(false);
-                }}
-                className="flex w-full items-center justify-between rounded-[8px] px-3 py-2 text-[13px] text-tend-warn hover:bg-tend-panel transition cursor-pointer"
-              >
-                <span>{isDisconnecting ? "Disconnecting…" : "Disconnect"}</span>
-              </button>
+        {menuOpen && (
+          <div className="absolute right-0 mt-2 w-60 rounded-[14px] bg-tend-card border border-tend-border p-2 shadow-2xl z-50">
+            <div className="px-3 py-2 border-b border-tend-border/60">
+              <p className="text-[11px] font-ui text-tend-muted">
+                Connected via {connected.wallet.name}
+              </p>
+              <p className="text-[13px] font-medium text-tend-text tabular-nums truncate mt-0.5">
+                {shortenAddress(addr)}
+              </p>
             </div>
-          )}
-        </div>
+            <button
+              type="button"
+              onClick={() => {
+                navigator.clipboard?.writeText(addr);
+                setCopied(true);
+                setTimeout(() => setCopied(false), 1500);
+              }}
+              className="mt-1 flex w-full items-center justify-between rounded-[8px] px-3 py-2 text-[13px] text-tend-text hover:bg-tend-panel transition cursor-pointer"
+            >
+              <span>{copied ? "Copied!" : "Copy address"}</span>
+            </button>
+            <button
+              type="button"
+              disabled={isDisconnecting}
+              onClick={() => {
+                disconnect();
+                setMenuOpen(false);
+              }}
+              className="flex w-full items-center justify-between rounded-[8px] px-3 py-2 text-[13px] text-tend-warn hover:bg-tend-panel transition cursor-pointer"
+            >
+              <span>{isDisconnecting ? "Disconnecting…" : "Disconnect"}</span>
+            </button>
+          </div>
+        )}
       </div>
     );
   }
@@ -280,11 +203,11 @@ export function Navbar() {
           "linear-gradient(180deg, rgba(83, 49, 74, 0.30) 0%, rgba(19, 21, 25, 0.88) 100%)",
       }}
     >
-      <div className="mx-auto flex h-[84px] max-w-[1622px] items-center justify-between px-6">
+      <div className="flex md:grid md:grid-cols-[1fr_auto_1fr] h-[84px] w-full items-center justify-between px-6 lg:px-10">
         {/* Left: Tend clover mark + wordmark */}
         <Link
           href="/"
-          className="inline-flex items-center gap-2.5 hover:opacity-90 transition"
+          className="inline-flex items-center gap-2.5 justify-self-start hover:opacity-90 transition"
         >
           <TendMark size={35} />
           <span className="text-[30px] font-semibold tracking-tight text-tend-text leading-none">
@@ -293,12 +216,14 @@ export function Navbar() {
         </Link>
 
         {/* Center: Primary navigation (wrapped in Suspense for Next.js 16 dynamic routes) */}
-        <Suspense fallback={<NavLinksList pathname={null} />}>
-          <NavLinks />
-        </Suspense>
+        <div className="hidden md:flex justify-self-center">
+          <Suspense fallback={<NavLinksList pathname={null} />}>
+            <NavLinks />
+          </Suspense>
+        </div>
 
         {/* Right: Devnet badge + Wallet Standard button */}
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2.5 justify-self-end">
           <span className="inline-flex h-10 items-center justify-center rounded-full bg-tend-chip border border-tend-border px-4 font-ui text-[13px] font-medium text-tend-muted">
             Devnet
           </span>

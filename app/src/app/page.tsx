@@ -134,7 +134,7 @@ export default function DiscoverPage() {
   }
 
   return (
-    <div className="mx-auto max-w-[1622px] px-6 pt-5 pb-16">
+    <div className="w-full px-6 lg:px-10 pt-5 pb-16">
       {/* Filter & live Devnet status bar */}
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">

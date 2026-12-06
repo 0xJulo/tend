@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Instrument_Sans, Inter } from "next/font/google";
 import { Providers } from "./providers";
 import { Navbar } from "@/components/layout/Navbar";
+import { FaucetCallout } from "@/components/layout/FaucetCallout";
 import "./globals.css";
 
 const instrumentSans = Instrument_Sans({
@@ -31,7 +32,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full flex flex-col bg-tend-bg text-tend-text font-sans">
         <Providers>
           <Navbar />
-          <main className="flex-1 w-full">{children}</main>
+          <main className="flex-1 w-full pb-20">{children}</main>
+          <FaucetCallout />
         </Providers>
       </body>
     </html>

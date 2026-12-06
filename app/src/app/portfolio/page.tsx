@@ -102,7 +102,7 @@ export default function PortfolioPage() {
   // Disconnected wallet gate
   if (!connected) {
     return (
-      <div className="mx-auto max-w-[1622px] px-6 pt-8 pb-16">
+      <div className="w-full px-6 lg:px-10 pt-8 pb-16">
         <TendCard className="p-10 flex flex-col items-center text-center gap-4">
           <Chip tone="active">Solana Devnet</Chip>
           <h1 className="text-[28px] font-semibold text-tend-text leading-tight">
@@ -125,7 +125,7 @@ export default function PortfolioPage() {
 
   if (isLoading || !portfolio) {
     return (
-      <div className="mx-auto max-w-[1622px] px-6 pt-4 pb-16 flex flex-col gap-6 animate-pulse">
+      <div className="w-full px-6 lg:px-10 pt-4 pb-16 flex flex-col gap-6 animate-pulse">
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
           {[0, 1, 2, 3].map((i) => (
             <TendCard key={i} className="h-[118px] p-5" />
@@ -141,7 +141,7 @@ export default function PortfolioPage() {
 
   if (isError) {
     return (
-      <div className="mx-auto max-w-[1622px] px-6 pt-8 pb-16">
+      <div className="w-full px-6 lg:px-10 pt-8 pb-16">
         <TendCard className="p-8 flex flex-col items-start gap-3">
           <p className="text-[20px] font-semibold text-tend-warn">
             Could not load portfolio from Devnet
@@ -174,7 +174,7 @@ export default function PortfolioPage() {
   );
 
   return (
-    <div className="mx-auto max-w-[1622px] px-6 pt-4 pb-16 flex flex-col gap-6">
+    <div className="w-full px-6 lg:px-10 pt-4 pb-16 flex flex-col gap-6">
       {/* Top 4-KPI Summary Strip (100% live Devnet) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <TendCard className="p-5 flex flex-col gap-2">
