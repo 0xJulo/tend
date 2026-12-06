@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { useClient } from "@solana/react";
+import { useConnectedWallet } from "@solana/kit-plugin-wallet/react";
 import { TendCard, TendPanel } from "@/components/ui/TendCard";
 import { PillButton } from "@/components/ui/PillButton";
 import { Chip } from "@/components/ui/Chip";
@@ -13,11 +15,16 @@ import {
 import { SparklineChart } from "@/components/ui/SparklineChart";
 import { SegmentedTabs } from "@/components/ui/SegmentedTabs";
 import { KeyValueRow } from "@/components/ui/KeyValueRow";
+import { TxBanner } from "@/components/ui/TxBanner";
+import { RedeemPanel } from "@/components/portfolio/RedeemPanel";
+import type { AppClient } from "@/lib/solana/client";
 import {
   useConfig,
+  usePortfolio,
   useVaultDetail,
   useWalletUsdcBalance,
 } from "@/hooks/useTendData";
+import { useDeposit } from "@/hooks/useTendActions";
 import {
   applySlippageFloor,
   calcDepositFee,
@@ -45,6 +52,10 @@ export default function VaultDetailPage() {
   const params = useParams<{ address: string }>();
   const vaultAddress = params?.address;
 
+  const client = useClient<AppClient>();
+  const connected = useConnectedWallet(client);
+  const deposit = useDeposit();
+
   const {
     data: vault,
     isLoading,
@@ -54,6 +65,11 @@ export default function VaultDetailPage() {
   } = useVaultDetail(vaultAddress);
   const { data: config } = useConfig();
   const { data: usdcBalance } = useWalletUsdcBalance(config?.usdcMint);
+  const { data: portfolio } = usePortfolio();
+
+  const vaultPosition =
+    portfolio?.positions.find((p) => p.vault.address === vault?.address) ??
+    null;
 
   const [range, setRange] = useState<(typeof RANGES)[number]>("All");
   const [mode, setMode] = useState<"invest" | "redeem">("invest");
@@ -137,6 +153,42 @@ export default function VaultDetailPage() {
     vault.tvlUsdcCeilBase,
   );
   const minSharesBase = applySlippageFloor(estSharesBase, 50);
+
+  const insufficientBalance =
+    usdcBalance !== undefined && amountBase > usdcBalance.base;
+  const canDeposit =
+    Boolean(connected) &&
+    !vault.hasRemovedAsset &&
+    amountBase > 0n &&
+    !insufficientBalance &&
+    !deposit.isPending;
+
+  const depositButtonLabel = !connected
+    ? "Connect wallet to deposit"
+    : vault.hasRemovedAsset
+      ? "Vault has removed asset"
+      : deposit.isPending
+        ? "Confirming deposit…"
+        : amountBase <= 0n
+          ? "Enter a Test USDC amount"
+          : insufficientBalance
+            ? "Insufficient Test USDC balance"
+            : `Deposit ${amountInput} Test USDC`;
+
+  function handleAmountChange(next: string) {
+    setAmountInput(next);
+    if (deposit.data || deposit.error) deposit.reset();
+  }
+
+  function handleDeposit() {
+    if (!canDeposit || !vault) return;
+    deposit.mutate({
+      vault,
+      amountBase,
+      minSharesOut: minSharesBase,
+      config,
+    });
+  }
 
   const isPositive = vault.returnPct >= 0;
   const deltaPerShare = vault.sharePrice - 1.0;
@@ -367,7 +419,7 @@ export default function VaultDetailPage() {
                     <span className="tabular-nums">
                       Balance:{" "}
                       {usdcBalance !== undefined
-                        ? `${usdcBalance.ui.toLocaleString(undefined, { maximumFractionDigits: 2 })} USDC`
+                        ? `${usdcBalance.ui.toLocaleString(undefined, { maximumFractionDigits: 2 })} Test USDC`
                         : "—"}
                     </span>
                   </div>
@@ -376,13 +428,14 @@ export default function VaultDetailPage() {
                       type="number"
                       min="0"
                       step="any"
+                      disabled={deposit.isPending}
                       value={amountInput}
-                      onChange={(e) => setAmountInput(e.target.value)}
-                      className="w-full bg-transparent text-[28px] font-semibold text-tend-text outline-none tabular-nums"
+                      onChange={(e) => handleAmountChange(e.target.value)}
+                      className="w-full bg-transparent text-[28px] font-semibold text-tend-text outline-none tabular-nums disabled:opacity-60"
                       placeholder="0"
                     />
-                    <span className="rounded-full bg-tend-chip border border-tend-border px-3 py-1.5 font-ui text-[13px] font-semibold text-tend-text">
-                      USDC
+                    <span className="shrink-0 rounded-full bg-tend-chip border border-tend-border px-3 py-1.5 font-ui text-[13px] font-semibold text-tend-text">
+                      Test USDC
                     </span>
                   </TendPanel>
                   <div className="grid grid-cols-5 gap-1.5">
@@ -392,8 +445,9 @@ export default function VaultDetailPage() {
                         <button
                           key={amt}
                           type="button"
-                          onClick={() => setAmountInput(String(amt))}
-                          className={`rounded-full py-1.5 text-[12px] font-medium border transition cursor-pointer ${
+                          disabled={deposit.isPending}
+                          onClick={() => handleAmountChange(String(amt))}
+                          className={`rounded-full py-1.5 text-[12px] font-medium border transition cursor-pointer disabled:opacity-50 ${
                             active
                               ? "bg-tend-accent border-tend-accent text-tend-ink font-semibold"
                               : "bg-tend-chip border-tend-border text-tend-muted hover:text-tend-text"
@@ -405,9 +459,12 @@ export default function VaultDetailPage() {
                     })}
                     <button
                       type="button"
-                      disabled={!usdcBalance || usdcBalance.ui <= 0}
+                      disabled={
+                        deposit.isPending || !usdcBalance || usdcBalance.ui <= 0
+                      }
                       onClick={() =>
-                        usdcBalance && setAmountInput(usdcBalance.ui.toFixed(2))
+                        usdcBalance &&
+                        handleAmountChange(usdcBalance.ui.toFixed(2))
                       }
                       className="rounded-full py-1.5 text-[12px] font-medium bg-tend-chip border border-tend-border text-tend-muted hover:text-tend-text transition cursor-pointer disabled:opacity-40"
                     >
@@ -481,36 +538,49 @@ export default function VaultDetailPage() {
                     size="md"
                     fullWidth
                     className="h-[46px]"
+                    disabled={!canDeposit}
+                    onClick={handleDeposit}
                   >
-                    Deposit {amountBase > 0n ? `${amountInput} USDC` : "USDC"}
+                    {depositButtonLabel}
                   </PillButton>
+                  <TxBanner
+                    isPending={deposit.isPending}
+                    signature={deposit.data?.signature}
+                    error={deposit.error}
+                    pendingLabel="Approve deposit in wallet & confirming on Devnet…"
+                    successLabel={`Deposited ${fromBaseUnits(deposit.data?.amountBase ?? 0n).toFixed(2)} Test USDC`}
+                    onDismiss={() => deposit.reset()}
+                  />
                   <p className="text-[13px] text-tend-muted text-center">
-                    Redeem any time for USDC or the four tokens
+                    Redeem any time for Test USDC or the four tokens
                   </p>
                 </div>
               </>
+            ) : vaultPosition ? (
+              <RedeemPanel position={vaultPosition} config={config} />
             ) : (
               <div className="flex flex-col gap-4 py-2">
                 <p className="text-[13px] text-tend-muted leading-relaxed">
-                  Burn your non-transferable vault shares to exit either in{" "}
-                  <span className="text-tend-text font-medium">USDC</span> or
-                  the{" "}
-                  <span className="text-tend-text font-medium">
-                    4 underlying tokens
-                  </span>
-                  . Performance fees only apply on profit above your personal
-                  HWM.
+                  {connected
+                    ? `You don't hold any shares in ${vault.name} yet. Deposit Test USDC on the Invest tab to mint non-transferable vault shares.`
+                    : "Connect your Devnet wallet to check your shares and redeem either in Test USDC or the 4 underlying tokens."}
                 </p>
-                <Link href="/portfolio" className="w-full">
+                <div className="flex flex-col gap-2">
                   <PillButton
-                    variant="primary"
+                    variant="secondary"
                     size="md"
                     fullWidth
                     className="h-[46px]"
+                    onClick={() => setMode("invest")}
                   >
-                    Open Redeem in Portfolio
+                    Switch to Invest
                   </PillButton>
-                </Link>
+                  <Link href="/portfolio" className="w-full">
+                    <PillButton variant="ghost" size="sm" fullWidth>
+                      View full Portfolio
+                    </PillButton>
+                  </Link>
+                </div>
               </div>
             )}
           </TendCard>

@@ -13,28 +13,37 @@ import {
 import { useClient } from "@solana/react";
 import { useConnectedWallet } from "@solana/kit-plugin-wallet/react";
 import { decodeToken } from "@solana-program/token";
-import { decodeMint } from "@solana-program/token-2022";
+import {
+  decodeMint,
+  decodeToken as decodeToken2022,
+} from "@solana-program/token-2022";
 import {
   decodeApprovedAsset,
   decodeMockPrice,
+  decodeUserPosition,
   fetchConfig,
   fetchVault,
   findApprovedAssetPda,
   findConfigPda,
   findPriceFeedPda,
+  findUserPositionPda,
   getVaultDecoder,
   TEND_PROGRAM_ADDRESS,
   VAULT_DISCRIMINATOR,
   type Config,
   type Vault,
 } from "@/generated";
+import { PRICE_SCALE } from "@/generated/constants/tend";
 import type { AppClient } from "@/lib/solana/client";
-import { findSplAta } from "@/lib/solana/atas";
+import { findShareAta, findSplAta } from "@/lib/solana/atas";
 import {
   assetValueCeil,
   assetValueFloor,
+  calcPerformanceFee,
   calcSharePrice,
+  currentEpoch,
   fromBaseUnits,
+  mulDivFloor,
 } from "@/lib/solana/math";
 import {
   buildAnchoredMockSeries,
@@ -305,4 +314,231 @@ export function useWalletUsdcBalance(usdcMint?: Address) {
     },
     staleTime: 10_000,
   });
+}
+
+export interface PortfolioPosition {
+  vault: EnrichedVault;
+  sharesBase: bigint;
+  sharesUi: number;
+  positionValueUsdcBase: bigint;
+  positionValueUsdc: number;
+  hasUserPosition: boolean;
+  isFeeExempt: boolean;
+  hwmBase: bigint;
+  hwm: number;
+  lastSettledEpoch: bigint | null;
+  aboveHwm: boolean;
+  pnlUsdc: number;
+  pnlPct: number;
+  openPerfFeeSharesBase: bigint;
+  openPerfFeeSharesUi: number;
+  openPerfFeeUsdc: number;
+  canSettleNow: boolean;
+}
+
+export interface CreatedVaultSummary {
+  vault: EnrichedVault;
+  creatorSharesBase: bigint;
+  creatorSharesUi: number;
+  creatorSharesValueUsdc: number;
+  hasUserPosition: boolean;
+}
+
+export interface PortfolioData {
+  positions: PortfolioPosition[];
+  createdVaults: CreatedVaultSummary[];
+  totalValueUsdc: number;
+  totalPnlUsdc: number;
+  totalPnlPct: number;
+  totalOpenPerfFeeUsdc: number;
+  totalCreatorSharesBase: bigint;
+  totalCreatorSharesUi: number;
+  totalCreatorValueUsdc: number;
+}
+
+/**
+ * Fetches the connected wallet's live Token-2022 share balances and personal
+ * `UserPosition` HWM PDAs across every deployed Devnet vault in a single
+ * batched RPC call.
+ */
+export function usePortfolio() {
+  const client = useClient<AppClient>();
+  const connected = useConnectedWallet(client);
+  const walletAddrStr = connected?.account.address;
+  const { data: vaults, isLoading: vaultsLoading } = useVaults();
+  const { data: config, isLoading: configLoading } = useConfig();
+
+  const query = useQuery<PortfolioData>({
+    queryKey: [
+      "tend",
+      "portfolio",
+      walletAddrStr,
+      vaults?.map((v) => `${v.address}:${v.shareSupplyBase}:${v.tvlUsdcBase}`).join("|"),
+    ],
+    enabled: Boolean(walletAddrStr && vaults && config),
+    queryFn: async () => {
+      const walletAddr = address(walletAddrStr!);
+      const allVaults = vaults!;
+      const cfg = config!;
+
+      if (allVaults.length === 0) {
+        return {
+          positions: [],
+          createdVaults: [],
+          totalValueUsdc: 0,
+          totalPnlUsdc: 0,
+          totalPnlPct: 0,
+          totalOpenPerfFeeUsdc: 0,
+          totalCreatorSharesBase: 0n,
+          totalCreatorSharesUi: 0,
+          totalCreatorValueUsdc: 0,
+        };
+      }
+
+      const derived = await Promise.all(
+        allVaults.map(async (vault) => {
+          const [shareAta, [userPositionPda]] = await Promise.all([
+            findShareAta(walletAddr, vault.shareMint),
+            findUserPositionPda({ vault: vault.address, user: walletAddr }),
+          ]);
+          return { vault, shareAta, userPositionPda };
+        }),
+      );
+
+      const fetched = await fetchEncodedAccountsBatched(
+        client,
+        derived.flatMap((d) => [d.shareAta, d.userPositionPda]),
+      );
+
+      const nowEpoch = currentEpoch(Math.floor(Date.now() / 1000));
+      const positions: PortfolioPosition[] = [];
+      const createdVaults: CreatedVaultSummary[] = [];
+
+      let totalValueUsdc = 0;
+      let totalCostBasisUsdc = 0;
+      let totalOpenPerfFeeUsdc = 0;
+      let totalCreatorSharesBase = 0n;
+      let totalCreatorValueUsdc = 0;
+
+      for (const { vault, shareAta, userPositionPda } of derived) {
+        const shareRaw = fetched.get(shareAta);
+        const posRaw = fetched.get(userPositionPda);
+
+        const sharesBase =
+          shareRaw && shareRaw.exists
+            ? decodeToken2022(shareRaw).data.amount
+            : 0n;
+        const sharesUi = fromBaseUnits(sharesBase, 6);
+        const positionValueUsdcBase = mulDivFloor(
+          sharesBase,
+          vault.sharePriceBase,
+          PRICE_SCALE,
+        );
+        const positionValueUsdc = fromBaseUnits(positionValueUsdcBase, 6);
+
+        const hasUserPosition = Boolean(posRaw && posRaw.exists);
+        const userPos =
+          posRaw && posRaw.exists ? decodeUserPosition(posRaw).data : null;
+
+        const isCreator = walletAddr === vault.authority;
+        const isTreasury = walletAddr === cfg.treasury;
+        const isFeeExempt = isCreator || isTreasury;
+
+        if (isCreator) {
+          createdVaults.push({
+            vault,
+            creatorSharesBase: sharesBase,
+            creatorSharesUi: sharesUi,
+            creatorSharesValueUsdc: positionValueUsdc,
+            hasUserPosition,
+          });
+          totalCreatorSharesBase += sharesBase;
+          totalCreatorValueUsdc += positionValueUsdc;
+        }
+
+        if (sharesBase > 0n) {
+          const hwmBase = userPos ? userPos.highWaterMark : vault.sharePriceBase;
+          const hwm = fromBaseUnits(hwmBase, 6);
+          const lastSettledEpoch = userPos ? userPos.lastSettledEpoch : null;
+          const aboveHwm =
+            !isFeeExempt && hasUserPosition && vault.sharePriceBase > hwmBase;
+
+          const { feeShares } =
+            !isFeeExempt && hasUserPosition
+              ? calcPerformanceFee(
+                  sharesBase,
+                  vault.sharePriceBase,
+                  hwmBase,
+                  cfg.performanceFeeBps,
+                  cfg.treasuryPerfShareBps,
+                )
+              : { feeShares: 0n };
+
+          const openPerfFeeSharesUi = fromBaseUnits(feeShares, 6);
+          const openPerfFeeUsdc = fromBaseUnits(
+            mulDivFloor(feeShares, vault.sharePriceBase, PRICE_SCALE),
+            6,
+          );
+
+          const costBasisUsdc = sharesUi * hwm;
+          const pnlUsdc = positionValueUsdc - costBasisUsdc;
+          const pnlPct =
+            hwm > 0 ? ((vault.sharePrice - hwm) / hwm) * 100 : 0;
+
+          const canSettleNow =
+            !isFeeExempt &&
+            hasUserPosition &&
+            lastSettledEpoch !== null &&
+            nowEpoch > lastSettledEpoch;
+
+          positions.push({
+            vault,
+            sharesBase,
+            sharesUi,
+            positionValueUsdcBase,
+            positionValueUsdc,
+            hasUserPosition,
+            isFeeExempt,
+            hwmBase,
+            hwm,
+            lastSettledEpoch,
+            aboveHwm,
+            pnlUsdc,
+            pnlPct,
+            openPerfFeeSharesBase: feeShares,
+            openPerfFeeSharesUi,
+            openPerfFeeUsdc,
+            canSettleNow,
+          });
+
+          totalValueUsdc += positionValueUsdc;
+          totalCostBasisUsdc += costBasisUsdc;
+          totalOpenPerfFeeUsdc += openPerfFeeUsdc;
+        }
+      }
+
+      const totalPnlUsdc = totalValueUsdc - totalCostBasisUsdc;
+      const totalPnlPct =
+        totalCostBasisUsdc > 0 ? (totalPnlUsdc / totalCostBasisUsdc) * 100 : 0;
+
+      return {
+        positions,
+        createdVaults,
+        totalValueUsdc,
+        totalPnlUsdc,
+        totalPnlPct,
+        totalOpenPerfFeeUsdc,
+        totalCreatorSharesBase,
+        totalCreatorSharesUi: fromBaseUnits(totalCreatorSharesBase, 6),
+        totalCreatorValueUsdc,
+      };
+    },
+    staleTime: 10_000,
+  });
+
+  return {
+    ...query,
+    isLoading:
+      Boolean(walletAddrStr) && (vaultsLoading || configLoading || query.isLoading),
+  };
 }

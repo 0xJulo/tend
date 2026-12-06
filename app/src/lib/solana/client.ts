@@ -14,7 +14,13 @@ export const DEVNET_RPC_URL =
  */
 export const client = createClient()
   .use(walletSigner({ chain: "solana:devnet" }))
-  .use(solanaRpc({ rpcUrl: DEVNET_RPC_URL }))
+  .use(
+    solanaRpc({
+      rpcUrl: DEVNET_RPC_URL,
+      // Use version 0 so all current Wallet Standard browser wallets (Phantom, Backpack, Solflare) can sign.
+      transactionConfig: { version: 0 },
+    }),
+  )
   .use(tendProgram());
 
 export type AppClient = typeof client;

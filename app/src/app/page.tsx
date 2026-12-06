@@ -2,6 +2,8 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import { useClient } from "@solana/react";
+import { useConnectedWallet } from "@solana/kit-plugin-wallet/react";
 import { TendCard, TendPanel } from "@/components/ui/TendCard";
 import { PillButton } from "@/components/ui/PillButton";
 import { Chip } from "@/components/ui/Chip";
@@ -12,12 +14,14 @@ import {
 import { SparklineChart } from "@/components/ui/SparklineChart";
 import { ModalHeader } from "@/components/ui/ModalHeader";
 import { KeyValueRow } from "@/components/ui/KeyValueRow";
+import { TxBanner } from "@/components/ui/TxBanner";
+import type { AppClient } from "@/lib/solana/client";
 import {
   useConfig,
   useVaults,
   useWalletUsdcBalance,
-  type EnrichedVault,
 } from "@/hooks/useTendData";
+import { useDeposit } from "@/hooks/useTendActions";
 import {
   applySlippageFloor,
   calcDepositFee,
@@ -39,6 +43,10 @@ function formatTvl(usdc: number): string {
 }
 
 export default function DiscoverPage() {
+  const client = useClient<AppClient>();
+  const connected = useConnectedWallet(client);
+  const deposit = useDeposit();
+
   const {
     data: vaults,
     isLoading,
@@ -53,8 +61,13 @@ export default function DiscoverPage() {
   const [sortBy, setSortBy] = useState<SortMode>("all");
   const [selectedRange, setSelectedRange] =
     useState<(typeof RANGES)[number]>("All");
-  const [investVault, setInvestVault] = useState<EnrichedVault | null>(null);
+  const [investVaultAddr, setInvestVaultAddr] = useState<string | null>(null);
   const [amountInput, setAmountInput] = useState("100");
+
+  const investVault = useMemo(
+    () => vaults?.find((v) => v.address === investVaultAddr) ?? null,
+    [vaults, investVaultAddr],
+  );
 
   const sortedVaults = useMemo(() => {
     if (!vaults) return [];
@@ -76,6 +89,49 @@ export default function DiscoverPage() {
       )
     : 0n;
   const minSharesBase = applySlippageFloor(estSharesBase, 50);
+
+  const insufficientBalance =
+    usdcBalance !== undefined && amountBase > usdcBalance.base;
+  const canDeposit =
+    Boolean(connected) &&
+    Boolean(investVault) &&
+    !investVault?.hasRemovedAsset &&
+    amountBase > 0n &&
+    !insufficientBalance &&
+    !deposit.isPending;
+
+  const modalDepositLabel = !connected
+    ? "Connect wallet to deposit"
+    : investVault?.hasRemovedAsset
+      ? "Vault has removed asset"
+      : deposit.isPending
+        ? "Confirming deposit…"
+        : amountBase <= 0n
+          ? "Enter a Test USDC amount"
+          : insufficientBalance
+            ? "Insufficient Test USDC balance"
+            : `Deposit ${amountInput} Test USDC`;
+
+  function closeInvestModal() {
+    if (deposit.isPending) return;
+    setInvestVaultAddr(null);
+    deposit.reset();
+  }
+
+  function handleModalAmountChange(next: string) {
+    setAmountInput(next);
+    if (deposit.data || deposit.error) deposit.reset();
+  }
+
+  function handleModalDeposit() {
+    if (!canDeposit || !investVault) return;
+    deposit.mutate({
+      vault: investVault,
+      amountBase,
+      minSharesOut: minSharesBase,
+      config,
+    });
+  }
 
   return (
     <div className="mx-auto max-w-[1622px] px-6 pt-5 pb-16">
@@ -240,7 +296,8 @@ export default function DiscoverPage() {
                         className="h-10"
                         onClick={() => {
                           setAmountInput("100");
-                          setInvestVault(vault);
+                          deposit.reset();
+                          setInvestVaultAddr(vault.address);
                         }}
                       >
                         Invest
@@ -342,7 +399,7 @@ export default function DiscoverPage() {
       {investVault && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-tend-ink/80 backdrop-blur-sm p-4"
-          onClick={() => setInvestVault(null)}
+          onClick={closeInvestModal}
         >
           <TendCard
             className="w-full max-w-[560px] p-6 border-tend-border flex flex-col gap-5 shadow-2xl"
@@ -350,8 +407,8 @@ export default function DiscoverPage() {
           >
             <ModalHeader
               title={`Invest in ${investVault.name}`}
-              subtitle="Deposit USDC. Net funds split across the 4 assets at target weights."
-              onClose={() => setInvestVault(null)}
+              subtitle="Deposit Test USDC. Net funds split across the 4 assets at target weights."
+              onClose={closeInvestModal}
             />
 
             <div className="flex flex-col gap-2.5">
@@ -360,7 +417,7 @@ export default function DiscoverPage() {
                 <span className="tabular-nums">
                   Balance:{" "}
                   {usdcBalance !== undefined
-                    ? `${usdcBalance.ui.toLocaleString(undefined, { maximumFractionDigits: 2 })} USDC`
+                    ? `${usdcBalance.ui.toLocaleString(undefined, { maximumFractionDigits: 2 })} Test USDC`
                     : "—"}
                 </span>
               </div>
@@ -369,13 +426,14 @@ export default function DiscoverPage() {
                   type="number"
                   min="0"
                   step="any"
+                  disabled={deposit.isPending}
                   value={amountInput}
-                  onChange={(e) => setAmountInput(e.target.value)}
-                  className="w-full bg-transparent text-[28px] font-semibold text-tend-text outline-none tabular-nums"
+                  onChange={(e) => handleModalAmountChange(e.target.value)}
+                  className="w-full bg-transparent text-[28px] font-semibold text-tend-text outline-none tabular-nums disabled:opacity-60"
                   placeholder="0"
                 />
-                <span className="rounded-full bg-tend-chip border border-tend-border px-3 py-1.5 font-ui text-[13px] font-semibold text-tend-text">
-                  USDC
+                <span className="shrink-0 rounded-full bg-tend-chip border border-tend-border px-3 py-1.5 font-ui text-[13px] font-semibold text-tend-text">
+                  Test USDC
                 </span>
               </TendPanel>
               <div className="flex items-center gap-2">
@@ -385,8 +443,9 @@ export default function DiscoverPage() {
                     <button
                       key={amt}
                       type="button"
-                      onClick={() => setAmountInput(String(amt))}
-                      className={`flex-1 rounded-full py-1.5 text-[12px] font-medium border transition cursor-pointer ${
+                      disabled={deposit.isPending}
+                      onClick={() => handleModalAmountChange(String(amt))}
+                      className={`flex-1 rounded-full py-1.5 text-[12px] font-medium border transition cursor-pointer disabled:opacity-50 ${
                         active
                           ? "bg-tend-accent border-tend-accent text-tend-ink font-semibold"
                           : "bg-tend-chip border-tend-border text-tend-muted hover:text-tend-text"
@@ -456,16 +515,34 @@ export default function DiscoverPage() {
               />
             </div>
 
-            <div className="flex flex-col items-center gap-2">
-              <Link href={`/vault/${investVault.address}`} className="w-full">
-                <PillButton variant="primary" size="md" fullWidth>
-                  Open {investVault.name} to deposit
-                </PillButton>
-              </Link>
-              <p className="text-[12px] text-tend-muted">
-                Redeem any time for USDC or the four tokens · Non-transferable
-                shares
-              </p>
+            <div className="flex flex-col items-center gap-2.5">
+              <PillButton
+                variant="primary"
+                size="md"
+                fullWidth
+                className="h-[46px]"
+                disabled={!canDeposit}
+                onClick={handleModalDeposit}
+              >
+                {modalDepositLabel}
+              </PillButton>
+              <TxBanner
+                isPending={deposit.isPending}
+                signature={deposit.data?.signature}
+                error={deposit.error}
+                pendingLabel="Approve deposit in wallet & confirming on Devnet…"
+                successLabel={`Deposited ${fromBaseUnits(deposit.data?.amountBase ?? 0n).toFixed(2)} Test USDC into ${investVault.name}`}
+                onDismiss={() => deposit.reset()}
+              />
+              <div className="flex w-full items-center justify-between text-[12px] text-tend-muted pt-0.5">
+                <span>Non-transferable shares · Redeem any time</span>
+                <Link
+                  href={`/vault/${investVault.address}`}
+                  className="font-medium text-tend-text hover:text-tend-accent transition"
+                >
+                  Full vault page ›
+                </Link>
+              </div>
             </div>
           </TendCard>
         </div>

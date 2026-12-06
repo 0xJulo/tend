@@ -69,16 +69,51 @@ export function decodeTendError(err: unknown): string {
     return "Transaction cancelled in wallet.";
   }
 
-  // Try structured Kit SolanaError context code
+  // Missing Devnet SOL for fees / PDA rent
+  if (
+    /Attempt to debit an account but found no record of a prior credit|insufficient lamports|InsufficientFundsForFee|AccountNotFound/i.test(
+      msg,
+    )
+  ) {
+    return "Your browser wallet needs a small amount of Devnet SOL to pay transaction fees and rent.";
+  }
+
+  // SPL Token insufficient funds
+  if (/insufficient funds/i.test(msg)) {
+    return "Insufficient token balance for this transaction.";
+  }
+
+  // Blockhash expiry
+  if (/blockhash not found|block height exceeded/i.test(msg)) {
+    return "Transaction expired before confirmation — please try again.";
+  }
+
+  // Try structured Kit SolanaError context code and simulation logs
   if (typeof err === "object" && err !== null) {
-    const maybeCtx = (err as { context?: { code?: unknown }; cause?: unknown })
-      .context;
+    const obj = err as {
+      context?: { code?: unknown; logs?: unknown };
+      cause?: unknown;
+    };
+    const maybeCtx = obj.context;
     if (maybeCtx && typeof maybeCtx.code === "number") {
       if (TEND_ERROR_MESSAGES[maybeCtx.code]) {
         return TEND_ERROR_MESSAGES[maybeCtx.code];
       }
     }
-    const cause = (err as { cause?: unknown }).cause;
+    if (maybeCtx && Array.isArray(maybeCtx.logs)) {
+      const joinedLogs = maybeCtx.logs.join("\n");
+      const logHex = joinedLogs.match(
+        /custom program error:\s*0x([0-9a-fA-F]+)/i,
+      );
+      if (logHex) {
+        const code = Number.parseInt(logHex[1], 16);
+        if (TEND_ERROR_MESSAGES[code]) return TEND_ERROR_MESSAGES[code];
+      }
+      if (/insufficient funds/i.test(joinedLogs)) {
+        return "Insufficient token balance for this transaction.";
+      }
+    }
+    const cause = obj.cause;
     if (cause && cause !== err) {
       const decodedCause = decodeTendError(cause);
       if (decodedCause !== "Something went wrong.") return decodedCause;

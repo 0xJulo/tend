@@ -1,0 +1,404 @@
+"use client";
+
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { fetchEncodedAccounts, type Address, type Instruction } from "@solana/kit";
+import {
+  rpcTransactionPlanSendingExecutor,
+  rpcTransactionPlanner,
+} from "@solana/kit-plugin-rpc";
+import { useClient } from "@solana/react";
+import {
+  getCreateAssociatedTokenIdempotentInstruction,
+  TOKEN_PROGRAM_ADDRESS,
+} from "@solana-program/token";
+import {
+  fetchConfig,
+  findConfigPda,
+  findReservePda,
+  getDepositInstructionAsync,
+  getRedeemCashInstructionAsync,
+  getRedeemTokensInstructionAsync,
+  getSettlePositionInstructionAsync,
+  TEND_PROGRAM_ADDRESS,
+  type Config,
+} from "@/generated";
+import type { AppClient } from "@/lib/solana/client";
+import {
+  buildRedeemTokensRemainingAccounts,
+  buildReserveSwapRemainingAccounts,
+  buildSettleRemainingAccounts,
+  findShareAta,
+  findSplAta,
+} from "@/lib/solana/atas";
+import type { EnrichedVault } from "@/hooks/useTendData";
+
+async function invalidateVaultAndPortfolio(
+  queryClient: ReturnType<typeof useQueryClient>,
+  vaultAddress: Address,
+) {
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: ["tend", "vaults"] }),
+    queryClient.invalidateQueries({ queryKey: ["tend", "vault", vaultAddress] }),
+    queryClient.invalidateQueries({ queryKey: ["tend", "usdc-balance"] }),
+    queryClient.invalidateQueries({ queryKey: ["tend", "portfolio"] }),
+  ]);
+}
+
+export interface DepositParams {
+  vault: EnrichedVault;
+  amountBase: bigint;
+  minSharesOut: bigint;
+  config?: Config;
+}
+
+export interface DepositResult {
+  signature: string;
+  vaultAddress: Address;
+  amountBase: bigint;
+}
+
+/**
+ * `IX-04 deposit` — deposits Test USDC into a Creator 4 vault, swaps net USDC
+ * across the 4 assets through the Devnet Reserve, mints Token-2022 shares, and
+ * creates/updates the user's `UserPosition` HWM PDA.
+ */
+export function useDeposit() {
+  const client = useClient<AppClient>();
+  const queryClient = useQueryClient();
+
+  return useMutation<DepositResult, unknown, DepositParams>({
+    mutationFn: async ({ vault, amountBase, minSharesOut, config }) => {
+      const connected = client.wallet.getState().connected;
+      if (!connected || !connected.signer) {
+        throw new Error("Connect a Solana Devnet wallet before depositing.");
+      }
+      if (amountBase <= 0n) {
+        throw new Error("Enter a Test USDC amount greater than zero.");
+      }
+
+      const user = client.payer;
+      const [[configPda], [reservePda]] = await Promise.all([
+        findConfigPda(),
+        findReservePda(),
+      ]);
+
+      const activeConfig =
+        config ?? (await fetchConfig(client.rpc, configPda)).data;
+
+      const [userUsdc, treasuryUsdc, reserveUsdc, remainingAccounts] =
+        await Promise.all([
+          findSplAta(user.address, vault.depositMint),
+          findSplAta(activeConfig.treasury, vault.depositMint),
+          findSplAta(reservePda, vault.depositMint),
+          buildReserveSwapRemainingAccounts(
+            vault.address,
+            reservePda,
+            vault.assets.map((a) => a.mint),
+          ),
+        ]);
+
+      const baseIx = await getDepositInstructionAsync({
+        user,
+        config: configPda,
+        vault: vault.address,
+        shareMint: vault.shareMint,
+        userUsdc,
+        treasuryUsdc,
+        reserve: reservePda,
+        reserveUsdc,
+        amount: amountBase,
+        minSharesOut,
+      });
+
+      const fullIx = {
+        ...baseIx,
+        accounts: [...baseIx.accounts, ...remainingAccounts],
+      };
+
+      const result = await client.sendTransaction([fullIx]);
+      const signature = String(result.context.signature);
+
+      await invalidateVaultAndPortfolio(queryClient, vault.address);
+
+      return { signature, vaultAddress: vault.address, amountBase };
+    },
+  });
+}
+
+export interface RedeemCashParams {
+  vault: EnrichedVault;
+  sharesBase: bigint;
+  minUsdcOut: bigint;
+  hasUserPosition: boolean;
+  config?: Config;
+}
+
+export interface RedeemResult {
+  signature: string;
+  vaultAddress: Address;
+  sharesBase: bigint;
+  mode: "cash" | "tokens";
+}
+
+/**
+ * `IX-06 redeem_cash` — burns Token-2022 vault shares, settles any HWM
+ * performance fee in shares (0% if fee-exempt or below HWM), swaps the net
+ * pro-rata tokens back through the Reserve, and transfers Test USDC to the user.
+ */
+export function useRedeemCash() {
+  const client = useClient<AppClient>();
+  const queryClient = useQueryClient();
+
+  return useMutation<RedeemResult, unknown, RedeemCashParams>({
+    mutationFn: async ({
+      vault,
+      sharesBase,
+      minUsdcOut,
+      hasUserPosition,
+      config,
+    }) => {
+      const connected = client.wallet.getState().connected;
+      if (!connected || !connected.signer) {
+        throw new Error("Connect a Solana Devnet wallet before redeeming.");
+      }
+      if (sharesBase <= 0n) {
+        throw new Error("Enter a share amount greater than zero.");
+      }
+
+      const user = client.payer;
+      const [[configPda], [reservePda]] = await Promise.all([
+        findConfigPda(),
+        findReservePda(),
+      ]);
+      const activeConfig =
+        config ?? (await fetchConfig(client.rpc, configPda)).data;
+
+      const [
+        userShares,
+        userUsdc,
+        creatorShares,
+        treasuryShares,
+        reserveUsdc,
+        remainingAccounts,
+      ] = await Promise.all([
+        findShareAta(user.address, vault.shareMint),
+        findSplAta(user.address, vault.depositMint),
+        findShareAta(vault.authority, vault.shareMint),
+        findShareAta(activeConfig.treasury, vault.shareMint),
+        findSplAta(reservePda, vault.depositMint),
+        buildReserveSwapRemainingAccounts(
+          vault.address,
+          reservePda,
+          vault.assets.map((a) => a.mint),
+        ),
+      ]);
+
+      const [userUsdcRaw] = await fetchEncodedAccounts(client.rpc, [userUsdc]);
+      const instructions: Instruction[] = [];
+      if (!userUsdcRaw?.exists) {
+        instructions.push(
+          getCreateAssociatedTokenIdempotentInstruction({
+            payer: user,
+            ata: userUsdc,
+            owner: user.address,
+            mint: vault.depositMint,
+            tokenProgram: TOKEN_PROGRAM_ADDRESS,
+          }),
+        );
+      }
+
+      const baseIx = await getRedeemCashInstructionAsync({
+        user,
+        config: configPda,
+        vault: vault.address,
+        shareMint: vault.shareMint,
+        userShares,
+        // Anchor Option::None uses the program ID as placeholder for fee-exempt wallets without a UserPosition PDA.
+        userPosition: hasUserPosition ? undefined : TEND_PROGRAM_ADDRESS,
+        userUsdc,
+        creatorShares,
+        treasuryShares,
+        reserve: reservePda,
+        reserveUsdc,
+        shares: sharesBase,
+        minUsdcOut,
+      });
+
+      instructions.push({
+        ...baseIx,
+        accounts: [...baseIx.accounts, ...remainingAccounts],
+      });
+
+      const result = await client.sendTransaction(instructions);
+      const signature = String(result.context.signature);
+
+      await invalidateVaultAndPortfolio(queryClient, vault.address);
+
+      return { signature, vaultAddress: vault.address, sharesBase, mode: "cash" };
+    },
+  });
+}
+
+export interface RedeemTokensParams {
+  vault: EnrichedVault;
+  sharesBase: bigint;
+  hasUserPosition: boolean;
+  config?: Config;
+}
+
+/**
+ * `IX-07 redeem_tokens` — burns Token-2022 vault shares, settles any HWM
+ * performance fee in shares, creates missing underlying token ATAs idempotently,
+ * and transfers the user's pro-rata slice of all 4 basket tokens directly.
+ */
+export function useRedeemTokens() {
+  const client = useClient<AppClient>();
+  const queryClient = useQueryClient();
+
+  return useMutation<RedeemResult, unknown, RedeemTokensParams>({
+    mutationFn: async ({ vault, sharesBase, hasUserPosition, config }) => {
+      const connected = client.wallet.getState().connected;
+      if (!connected || !connected.signer) {
+        throw new Error("Connect a Solana Devnet wallet before redeeming.");
+      }
+      if (sharesBase <= 0n) {
+        throw new Error("Enter a share amount greater than zero.");
+      }
+
+      const user = client.payer;
+      const [configPda] = await findConfigPda();
+      const activeConfig =
+        config ?? (await fetchConfig(client.rpc, configPda)).data;
+
+      const [userShares, creatorShares, treasuryShares, remainingAccounts] =
+        await Promise.all([
+          findShareAta(user.address, vault.shareMint),
+          findShareAta(vault.authority, vault.shareMint),
+          findShareAta(activeConfig.treasury, vault.shareMint),
+          buildRedeemTokensRemainingAccounts(
+            vault.address,
+            user.address,
+            vault.assets.map((a) => a.mint),
+          ),
+        ]);
+
+      const baseIx = await getRedeemTokensInstructionAsync({
+        user,
+        config: configPda,
+        vault: vault.address,
+        shareMint: vault.shareMint,
+        userShares,
+        userPosition: hasUserPosition ? undefined : TEND_PROGRAM_ADDRESS,
+        creatorShares,
+        treasuryShares,
+        shares: sharesBase,
+      });
+
+      const fullIx = {
+        ...baseIx,
+        accounts: [...baseIx.accounts, ...remainingAccounts],
+      };
+
+      // `redeem_tokens` touches 33 unique accounts (~1,211 bytes in v0 without a
+      // ComputeBudget instruction). Disable resource limit estimation on this
+      // cloned client so it fits cleanly inside the 1,232-byte v0 packet limit.
+      const compactClient = client
+        .use(
+          rpcTransactionPlanner({
+            version: 0,
+            estimateResourceLimits: false,
+          }),
+        )
+        .use(
+          rpcTransactionPlanSendingExecutor({
+            estimateResourceLimits: false,
+          }),
+        );
+
+      const result = await compactClient.sendTransaction([fullIx]);
+      const signature = String(result.context.signature);
+
+      await invalidateVaultAndPortfolio(queryClient, vault.address);
+
+      return {
+        signature,
+        vaultAddress: vault.address,
+        sharesBase,
+        mode: "tokens",
+      };
+    },
+  });
+}
+
+export interface SettlePositionParams {
+  vault: EnrichedVault;
+  targetUser?: Address;
+  config?: Config;
+}
+
+export interface SettlePositionResult {
+  signature: string;
+  vaultAddress: Address;
+  targetUser: Address;
+}
+
+/**
+ * `IX-11 settle_position` — permissionless Thursday Payday settlement.
+ * Settles accrued performance fee shares above the investor's HWM and advances
+ * `UserPosition.last_settled_epoch` to the current Thursday 00:00 UTC epoch.
+ */
+export function useSettlePosition() {
+  const client = useClient<AppClient>();
+  const queryClient = useQueryClient();
+
+  return useMutation<SettlePositionResult, unknown, SettlePositionParams>({
+    mutationFn: async ({ vault, targetUser, config }) => {
+      const connected = client.wallet.getState().connected;
+      if (!connected || !connected.signer) {
+        throw new Error("Connect a Solana Devnet wallet to settle a position.");
+      }
+
+      const caller = client.payer;
+      const userAddr = targetUser ?? caller.address;
+      const [configPda] = await findConfigPda();
+      const activeConfig =
+        config ?? (await fetchConfig(client.rpc, configPda)).data;
+
+      const [userShares, creatorShares, treasuryShares, remainingAccounts] =
+        await Promise.all([
+          findShareAta(userAddr, vault.shareMint),
+          findShareAta(vault.authority, vault.shareMint),
+          findShareAta(activeConfig.treasury, vault.shareMint),
+          buildSettleRemainingAccounts(
+            vault.address,
+            vault.assets.map((a) => a.mint),
+          ),
+        ]);
+
+      const baseIx = await getSettlePositionInstructionAsync({
+        caller,
+        config: configPda,
+        vault: vault.address,
+        shareMint: vault.shareMint,
+        user: userAddr,
+        userShares,
+        creator: vault.authority,
+        treasury: activeConfig.treasury,
+        creatorShares,
+        treasuryShares,
+      });
+
+      const fullIx = {
+        ...baseIx,
+        accounts: [...baseIx.accounts, ...remainingAccounts],
+      };
+
+      const result = await client.sendTransaction([fullIx]);
+      const signature = String(result.context.signature);
+
+      await invalidateVaultAndPortfolio(queryClient, vault.address);
+
+      return { signature, vaultAddress: vault.address, targetUser: userAddr };
+    },
+  });
+}
