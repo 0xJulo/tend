@@ -184,15 +184,7 @@ function NavLinksList({ pathname }: { pathname: string | null }) {
   );
 }
 
-function NavLinks() {
-  const pathname = usePathname();
-  return <NavLinksList pathname={pathname} />;
-}
-
-/**
- * Global top navigation bar mirroring Figma `Tend/Navbar` (50:599).
- */
-export function Navbar() {
+function NavbarFrame({ pathname }: { pathname: string | null }) {
   const client = useClient<AppClient>();
 
   return (
@@ -215,11 +207,9 @@ export function Navbar() {
           </span>
         </Link>
 
-        {/* Center: Primary navigation (wrapped in Suspense for Next.js 16 dynamic routes) */}
+        {/* Center: Primary navigation */}
         <div className="hidden md:flex justify-self-center">
-          <Suspense fallback={<NavLinksList pathname={null} />}>
-            <NavLinks />
-          </Suspense>
+          <NavLinksList pathname={pathname} />
         </div>
 
         {/* Right: Devnet badge + Wallet Standard button */}
@@ -240,5 +230,22 @@ export function Navbar() {
         </div>
       </div>
     </header>
+  );
+}
+
+function NavbarWithPathname() {
+  const pathname = usePathname();
+  return <NavbarFrame pathname={pathname} />;
+}
+
+/**
+ * Global top navigation bar mirroring Figma `Tend/Navbar` (50:599).
+ * Shifts cleanly left of the full-height docked right sidebar on Vault Detail.
+ */
+export function Navbar() {
+  return (
+    <Suspense fallback={<NavbarFrame pathname={null} />}>
+      <NavbarWithPathname />
+    </Suspense>
   );
 }

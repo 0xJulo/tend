@@ -134,6 +134,13 @@ export const SEEDED_VAULT_NAMES: Record<string, string> = {
   "5WCJvs7A9PtUa45ez8koopFnQUYZsdXz3K2YM5p9Ppn4": "Equal Split",
 };
 
+export const SEEDED_VAULT_THESES: Record<string, string> = {
+  Ds3mQBPGGxQzAdysAUbo33QQbEtr9Emd4HbdVd1oQBAP:
+    "Core Solana ecosystem conviction: anchored by tendSOL (40%) and tendJUP (30%), with high-beta upside from tendWIF (20%) and oracle infrastructure via tendPYTH (10%).",
+  "5WCJvs7A9PtUa45ez8koopFnQUYZsdXz3K2YM5p9Ppn4":
+    "Balanced 25/25/25/25 equal-weight basket across four Solana ecosystem assets to reduce single-token concentration while capturing broad upside.",
+};
+
 export function shortenAddress(addr: string, head = 4, tail = 4): string {
   if (addr.length <= head + tail + 3) return addr;
   return `${addr.slice(0, head)}...${addr.slice(-tail)}`;

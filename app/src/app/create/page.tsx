@@ -67,6 +67,11 @@ export default function CreateVaultPage() {
   const createVault = useCreateVault();
 
   const [vaultName, setVaultName] = useState("All-Weather RWA 4");
+  const [vaultThesis, setVaultThesis] = useState("");
+  const [remixedFrom, setRemixedFrom] = useState<{
+    address: string;
+    name: string;
+  } | null>(null);
   const [selectedMints, setSelectedMints] = useState<Address[]>([]);
   const [hasInitializedSelection, setHasInitializedSelection] = useState(false);
   const [weights, setWeights] = useState<number[]>([40, 30, 20, 10]);
@@ -76,7 +81,7 @@ export default function CreateVaultPage() {
   const [category, setCategory] = useState<(typeof CATEGORIES)[number]>("All");
   const [launched, setLaunched] = useState<CreateVaultResult | null>(null);
 
-  // Seed default 4-asset mix once live approved assets load from Devnet
+  // Seed default 4-asset mix (or prefill from `?remix=<vaultAddress>`) once live data loads
   useEffect(() => {
     if (
       hasInitializedSelection ||
@@ -85,6 +90,31 @@ export default function CreateVaultPage() {
     ) {
       return;
     }
+
+    const remixAddr =
+      typeof window !== "undefined"
+        ? new URLSearchParams(window.location.search).get("remix")
+        : null;
+
+    if (remixAddr) {
+      if (!existingVaults) return;
+      const parent = existingVaults.find((v) => v.address === remixAddr);
+      if (parent) {
+        const activeMints = new Set(approvedAssets.map((a) => a.mint));
+        const parentMints = parent.assets
+          .map((a) => a.mint)
+          .filter((m) => activeMints.has(m));
+        if (parentMints.length === 4) {
+          setSelectedMints(parentMints);
+          setWeights(parent.assets.map((a) => Math.round(a.weightBps / 100)));
+          setVaultName(`${parent.name} Remix`.slice(0, 32));
+          setRemixedFrom({ address: parent.address, name: parent.name });
+          setHasInitializedSelection(true);
+          return;
+        }
+      }
+    }
+
     const preferred = DEFAULT_PREFERRED_SYMBOLS.map((sym) =>
       approvedAssets.find((a) => a.symbol === sym),
     ).filter((a): a is LiveApprovedAsset => Boolean(a));
@@ -93,7 +123,7 @@ export default function CreateVaultPage() {
       preferred.length === 4 ? preferred : approvedAssets.slice(0, 4);
     setSelectedMints(initial.map((a) => a.mint));
     setHasInitializedSelection(true);
-  }, [approvedAssets, hasInitializedSelection]);
+  }, [approvedAssets, existingVaults, hasInitializedSelection]);
 
   const assetByMint = useMemo(() => {
     const map = new Map<Address, LiveApprovedAsset>();
@@ -176,6 +206,8 @@ export default function CreateVaultPage() {
     try {
       const res = await createVault.mutateAsync({
         name: vaultName.trim(),
+        thesis: vaultThesis.trim() || undefined,
+        remixedFrom: remixedFrom ?? undefined,
         assetMints,
         weightsBps,
         config,
@@ -231,30 +263,63 @@ export default function CreateVaultPage() {
 
           <hr className="border-tend-border/55" />
 
-          {/* Step 1: Vault name */}
-          <div className="flex flex-col gap-2">
-            <div className="flex items-center justify-between text-[13px]">
-              <span className="text-[16px] font-semibold text-tend-text">
-                1. Vault name
-              </span>
-              <span className="text-tend-muted">
-                Public display name on Discover
-              </span>
+          {/* Step 1: Vault name & thesis */}
+          <div className="flex flex-col gap-3">
+            {remixedFrom && (
+              <div className="flex items-center justify-between gap-2 rounded-[12px] bg-tend-panel border border-tend-accent/40 px-3.5 py-2 text-[13px]">
+                <span className="text-tend-text">
+                  <span className="text-tend-accent font-semibold">↳ Remixing</span>{" "}
+                  <strong className="font-semibold">{remixedFrom.name}</strong> — swap
+                  any assets or weights below.
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setRemixedFrom(null)}
+                  className="text-[12px] text-tend-muted hover:text-tend-text cursor-pointer"
+                >
+                  Clear
+                </button>
+              </div>
+            )}
+
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center justify-between text-[13px]">
+                <span className="text-[16px] font-semibold text-tend-text">
+                  1. Vault name &amp; thesis
+                </span>
+                <span className="text-tend-muted">
+                  Shown on Discover &amp; Vault Detail
+                </span>
+              </div>
+              <TendPanel className="flex items-center justify-between px-4 py-3">
+                <input
+                  type="text"
+                  maxLength={32}
+                  disabled={createVault.isPending}
+                  value={vaultName}
+                  onChange={(e) => setVaultName(e.target.value)}
+                  placeholder="e.g. All-Weather RWA 4"
+                  className="w-full bg-transparent text-[16px] font-semibold text-tend-text outline-none placeholder:text-tend-muted disabled:opacity-60"
+                />
+                <span className="shrink-0 text-[13px] text-tend-muted tabular-nums">
+                  {vaultName.length} / 32
+                </span>
+              </TendPanel>
+              <TendPanel className="flex flex-col gap-1 px-4 py-2.5">
+                <textarea
+                  rows={2}
+                  maxLength={240}
+                  disabled={createVault.isPending}
+                  value={vaultThesis}
+                  onChange={(e) => setVaultThesis(e.target.value)}
+                  placeholder="Optional vault thesis — why do these 4 assets belong together?"
+                  className="w-full resize-none bg-transparent text-[13px] text-tend-text outline-none placeholder:text-tend-muted disabled:opacity-60 leading-relaxed"
+                />
+                <span className="self-end text-[11px] text-tend-axis tabular-nums">
+                  {vaultThesis.length} / 240
+                </span>
+              </TendPanel>
             </div>
-            <TendPanel className="flex items-center justify-between px-4 py-3">
-              <input
-                type="text"
-                maxLength={32}
-                disabled={createVault.isPending}
-                value={vaultName}
-                onChange={(e) => setVaultName(e.target.value)}
-                placeholder="e.g. All-Weather RWA 4"
-                className="w-full bg-transparent text-[16px] font-semibold text-tend-text outline-none placeholder:text-tend-muted disabled:opacity-60"
-              />
-              <span className="shrink-0 text-[13px] text-tend-muted tabular-nums">
-                {vaultName.length} / 32
-              </span>
-            </TendPanel>
           </div>
 
           {/* Step 2: Scalable Search Bar + 4 Selected Slots */}

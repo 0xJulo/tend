@@ -10,9 +10,25 @@ export interface VaultAlertRecord {
   txSignature?: string;
 }
 
+export interface VaultRemixSource {
+  address: string;
+  name: string;
+}
+
+export interface VaultActivityItem {
+  type: "create" | "deposit" | "redeem" | "rebalance" | "remix";
+  summary: string;
+  actor?: string;
+  txSignature?: string;
+  timestampSec: number;
+}
+
 export interface VaultMetaRecord {
   name: string;
+  thesis?: string;
+  remixedFrom?: VaultRemixSource;
   lastAlert?: VaultAlertRecord;
+  activity?: VaultActivityItem[];
 }
 
 export type VaultMetaStore = Record<string, VaultMetaRecord>;
@@ -56,7 +72,15 @@ export async function POST(request: Request) {
     const body = (await request.json().catch(() => null)) as {
       vaultAddress?: unknown;
       name?: unknown;
+      thesis?: unknown;
+      remixedFrom?: { address?: unknown; name?: unknown } | null;
       alert?: { message?: unknown; txSignature?: unknown } | null;
+      activity?: {
+        type?: unknown;
+        summary?: unknown;
+        actor?: unknown;
+        txSignature?: unknown;
+      } | null;
     } | null;
 
     const vaultAddress =
@@ -89,6 +113,26 @@ export async function POST(request: Request) {
       typeof body?.name === "string" ? body.name.trim().slice(0, 32) : "";
     const resolvedName = cleanName || existing?.name || "";
 
+    const cleanThesis =
+      typeof body?.thesis === "string" ? body.thesis.trim().slice(0, 240) : "";
+    const resolvedThesis = cleanThesis || existing?.thesis;
+
+    let resolvedRemixedFrom = existing?.remixedFrom;
+    if (
+      body?.remixedFrom &&
+      typeof body.remixedFrom.address === "string" &&
+      isAddress(body.remixedFrom.address)
+    ) {
+      resolvedRemixedFrom = {
+        address: body.remixedFrom.address,
+        name:
+          typeof body.remixedFrom.name === "string" &&
+          body.remixedFrom.name.trim()
+            ? body.remixedFrom.name.trim().slice(0, 32)
+            : "Parent Vault",
+      };
+    }
+
     let nextAlert = existing?.lastAlert;
     if (body?.alert && typeof body.alert.message === "string") {
       const cleanMessage = body.alert.message.trim().slice(0, 180);
@@ -104,16 +148,54 @@ export async function POST(request: Request) {
       }
     }
 
-    if (!resolvedName && !nextAlert) {
+    const validTypes = new Set([
+      "create",
+      "deposit",
+      "redeem",
+      "rebalance",
+      "remix",
+    ]);
+    let nextActivity = existing?.activity ?? [];
+    if (
+      body?.activity &&
+      typeof body.activity.type === "string" &&
+      validTypes.has(body.activity.type) &&
+      typeof body.activity.summary === "string" &&
+      body.activity.summary.trim()
+    ) {
+      const entry: VaultActivityItem = {
+        type: body.activity.type as VaultActivityItem["type"],
+        summary: body.activity.summary.trim().slice(0, 140),
+        actor:
+          typeof body.activity.actor === "string"
+            ? body.activity.actor.trim().slice(0, 48)
+            : undefined,
+        txSignature:
+          typeof body.activity.txSignature === "string"
+            ? body.activity.txSignature.trim().slice(0, 120)
+            : undefined,
+        timestampSec: Math.floor(Date.now() / 1000),
+      };
+      // Deduplicate by txSignature if provided and keep newest 20 items
+      const deduped = entry.txSignature
+        ? nextActivity.filter((item) => item.txSignature !== entry.txSignature)
+        : nextActivity;
+      nextActivity = [entry, ...deduped].slice(0, 20);
+    }
+
+    if (!resolvedName && !resolvedThesis && !nextAlert && nextActivity.length === 0) {
       return NextResponse.json(
-        { error: "Provide a vault name or alert message to save." },
+        { error: "Provide metadata, alert, or activity to save." },
         { status: 400 },
       );
     }
 
     const updated: VaultMetaRecord = {
       name: resolvedName,
+      ...(resolvedThesis ? { thesis: resolvedThesis } : {}),
+      ...(resolvedRemixedFrom ? { remixedFrom: resolvedRemixedFrom } : {}),
       ...(nextAlert ? { lastAlert: nextAlert } : {}),
+      ...(nextActivity.length > 0 ? { activity: nextActivity } : {}),
     };
 
     const nextStore: VaultMetaStore = {

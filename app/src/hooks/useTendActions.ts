@@ -36,6 +36,20 @@ import {
   findSplAta,
 } from "@/lib/solana/atas";
 import type { EnrichedVault } from "@/hooks/useTendData";
+import { fromBaseUnits } from "@/lib/solana/math";
+import { shortenAddress } from "@/lib/metadata/devnet";
+
+async function postVaultMeta(payload: Record<string, unknown>): Promise<void> {
+  try {
+    await fetch("/api/vault-meta", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+  } catch {
+    // Non-fatal off-chain metadata write
+  }
+}
 
 async function invalidateVaultAndPortfolio(
   queryClient: ReturnType<typeof useQueryClient>,
@@ -44,6 +58,9 @@ async function invalidateVaultAndPortfolio(
   await Promise.all([
     queryClient.invalidateQueries({ queryKey: ["tend", "vaults"] }),
     queryClient.invalidateQueries({ queryKey: ["tend", "vault", vaultAddress] }),
+    queryClient.invalidateQueries({
+      queryKey: ["tend", "vault-signatures", vaultAddress],
+    }),
     queryClient.invalidateQueries({ queryKey: ["tend", "usdc-balance"] }),
     queryClient.invalidateQueries({ queryKey: ["tend", "portfolio"] }),
   ]);
@@ -122,6 +139,17 @@ export function useDeposit() {
 
       const result = await client.sendTransaction([fullIx]);
       const signature = String(result.context.signature);
+
+      await postVaultMeta({
+        vaultAddress: vault.address,
+        name: vault.name,
+        activity: {
+          type: "deposit",
+          summary: `${shortenAddress(user.address)} deposited ${fromBaseUnits(amountBase).toFixed(2)} tendUSDC`,
+          actor: user.address,
+          txSignature: signature,
+        },
+      });
 
       await invalidateVaultAndPortfolio(queryClient, vault.address);
 
@@ -237,6 +265,17 @@ export function useRedeemCash() {
       const result = await client.sendTransaction(instructions);
       const signature = String(result.context.signature);
 
+      await postVaultMeta({
+        vaultAddress: vault.address,
+        name: vault.name,
+        activity: {
+          type: "redeem",
+          summary: `${shortenAddress(user.address)} redeemed ${fromBaseUnits(sharesBase).toFixed(2)} shares for tendUSDC`,
+          actor: user.address,
+          txSignature: signature,
+        },
+      });
+
       await invalidateVaultAndPortfolio(queryClient, vault.address);
 
       return { signature, vaultAddress: vault.address, sharesBase, mode: "cash" };
@@ -323,6 +362,17 @@ export function useRedeemTokens() {
       const result = await compactClient.sendTransaction([fullIx]);
       const signature = String(result.context.signature);
 
+      await postVaultMeta({
+        vaultAddress: vault.address,
+        name: vault.name,
+        activity: {
+          type: "redeem",
+          summary: `${shortenAddress(user.address)} redeemed ${fromBaseUnits(sharesBase).toFixed(2)} shares for 4 tokens`,
+          actor: user.address,
+          txSignature: signature,
+        },
+      });
+
       await invalidateVaultAndPortfolio(queryClient, vault.address);
 
       return {
@@ -401,6 +451,17 @@ export function useSettlePosition() {
       const result = await client.sendTransaction([fullIx]);
       const signature = String(result.context.signature);
 
+      await postVaultMeta({
+        vaultAddress: vault.address,
+        name: vault.name,
+        activity: {
+          type: "rebalance",
+          summary: `Thursday Payday settled for ${shortenAddress(userAddr)}`,
+          actor: caller.address,
+          txSignature: signature,
+        },
+      });
+
       await invalidateVaultAndPortfolio(queryClient, vault.address);
 
       return { signature, vaultAddress: vault.address, targetUser: userAddr };
@@ -410,6 +471,8 @@ export function useSettlePosition() {
 
 export interface CreateVaultParams {
   name: string;
+  thesis?: string;
+  remixedFrom?: { address: string; name: string };
   assetMints: readonly [Address, Address, Address, Address];
   weightsBps: readonly [number, number, number, number];
   config?: Config;
@@ -436,6 +499,8 @@ export function useCreateVault() {
   return useMutation<CreateVaultResult, unknown, CreateVaultParams>({
     mutationFn: async ({
       name,
+      thesis,
+      remixedFrom,
       assetMints,
       weightsBps,
       config,
@@ -506,17 +571,32 @@ export function useCreateVault() {
       const signature = String(result.context.signature);
 
       const cleanName = name.trim().slice(0, 32) || `Vault #${vaultId}`;
-      try {
-        await fetch("/api/vault-meta", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            vaultAddress: vaultPda,
-            name: cleanName,
-          }),
+      await postVaultMeta({
+        vaultAddress: vaultPda,
+        name: cleanName,
+        ...(thesis?.trim() ? { thesis: thesis.trim().slice(0, 240) } : {}),
+        ...(remixedFrom ? { remixedFrom } : {}),
+        activity: {
+          type: remixedFrom ? "remix" : "create",
+          summary: remixedFrom
+            ? `${shortenAddress(creator.address)} remixed from ${remixedFrom.name}`
+            : `${shortenAddress(creator.address)} launched ${cleanName}`,
+          actor: creator.address,
+          txSignature: signature,
+        },
+      });
+
+      if (remixedFrom) {
+        await postVaultMeta({
+          vaultAddress: remixedFrom.address,
+          name: remixedFrom.name,
+          activity: {
+            type: "remix",
+            summary: `${shortenAddress(creator.address)} remixed into ${cleanName}`,
+            actor: creator.address,
+            txSignature: signature,
+          },
         });
-      } catch {
-        // Vault is already live on-chain; fallback display name still works.
       }
 
       await invalidateVaultAndPortfolio(queryClient, vaultPda);
@@ -595,22 +675,20 @@ export function useRebalance() {
       const pctSummary = newWeightsBps
         .map((bps) => `${Math.round(bps / 100)}%`)
         .join(" / ");
-      try {
-        await fetch("/api/vault-meta", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            vaultAddress: vault.address,
-            name: vault.name,
-            alert: {
-              message: `${vault.name} weights updated to ${pctSummary} by creator.`,
-              txSignature: signature,
-            },
-          }),
-        });
-      } catch {
-        // Rebalance already confirmed on-chain
-      }
+      await postVaultMeta({
+        vaultAddress: vault.address,
+        name: vault.name,
+        alert: {
+          message: `${vault.name} weights updated to ${pctSummary} by creator.`,
+          txSignature: signature,
+        },
+        activity: {
+          type: "rebalance",
+          summary: `Creator rebalanced weights to ${pctSummary}`,
+          actor: creator.address,
+          txSignature: signature,
+        },
+      });
 
       await invalidateVaultAndPortfolio(queryClient, vault.address);
 

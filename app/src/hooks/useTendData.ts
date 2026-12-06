@@ -36,8 +36,10 @@ import {
   type Vault,
 } from "@/generated";
 import type {
+  VaultActivityItem,
   VaultAlertRecord,
   VaultMetaStore,
+  VaultRemixSource,
 } from "@/app/api/vault-meta/route";
 import { PRICE_SCALE } from "@/generated/constants/tend";
 import type { AppClient } from "@/lib/solana/client";
@@ -56,6 +58,7 @@ import {
   DEVNET_USDC_MINT,
   getTokenMeta,
   getVaultDisplayName,
+  SEEDED_VAULT_THESES,
   type TokenCategory,
 } from "@/lib/metadata/devnet";
 
@@ -94,7 +97,14 @@ export interface EnrichedVault {
   hasRemovedAsset: boolean;
   assets: EnrichedVaultAsset[];
   chartPoints: number[];
+  creatorSharesBase: bigint;
+  creatorSharesUi: number;
+  creatorStakeUsdc: number;
+  creatorStakePct: number;
+  thesis?: string;
+  remixedFrom?: VaultRemixSource;
   lastAlert?: VaultAlertRecord;
+  activity: VaultActivityItem[];
 }
 
 export interface LiveApprovedAsset {
@@ -150,7 +160,8 @@ async function enrichVaults(
   const allAddressesToFetch: Address[] = [];
   const perVaultDerived = await Promise.all(
     rawVaults.map(async ({ address: vaultAddr, data }) => {
-      allAddressesToFetch.push(data.shareMint);
+      const creatorShareAta = await findShareAta(data.authority, data.shareMint);
+      allAddressesToFetch.push(data.shareMint, creatorShareAta);
       const assetAddrs = await Promise.all(
         data.assets.map(async (aw) => {
           const [[approvedAsset], [priceFeed], vaultAta] = await Promise.all([
@@ -168,22 +179,29 @@ async function enrichVaults(
           };
         }),
       );
-      return { address: vaultAddr, data, assetAddrs };
+      return { address: vaultAddr, data, creatorShareAta, assetAddrs };
     }),
   );
 
-  // Single batched RPC fetch for all share mints, vault ATAs, approved assets, and mock prices
+  // Single batched RPC fetch for all share mints, creator share ATAs, vault ATAs, approved assets, and mock prices
   const fetched = await fetchEncodedAccountsBatched(
     client,
     allAddressesToFetch,
   );
 
-  return perVaultDerived.map(({ address: vaultAddr, data, assetAddrs }) => {
-    const shareMintRaw = fetched.get(data.shareMint);
-    const shareSupplyBase =
-      shareMintRaw && shareMintRaw.exists
-        ? decodeMint(shareMintRaw).data.supply
-        : 0n;
+  return perVaultDerived.map(
+    ({ address: vaultAddr, data, creatorShareAta, assetAddrs }) => {
+      const shareMintRaw = fetched.get(data.shareMint);
+      const shareSupplyBase =
+        shareMintRaw && shareMintRaw.exists
+          ? decodeMint(shareMintRaw).data.supply
+          : 0n;
+
+      const creatorShareRaw = fetched.get(creatorShareAta);
+      const creatorSharesBase =
+        creatorShareRaw && creatorShareRaw.exists
+          ? decodeToken2022(creatorShareRaw).data.amount
+          : 0n;
 
     let tvlUsdcBase = 0n;
     let tvlUsdcCeilBase = 0n;
@@ -234,10 +252,22 @@ async function enrichVaults(
     const sharePrice = fromBaseUnits(sharePriceBase, 6);
     const returnPct = (sharePrice - 1.0) * 100;
 
+    const creatorSharesUi = fromBaseUnits(creatorSharesBase, 6);
+    const creatorStakeUsdc = fromBaseUnits(
+      mulDivFloor(creatorSharesBase, sharePriceBase, PRICE_SCALE),
+      6,
+    );
+    const creatorStakePct =
+      shareSupplyBase > 0n
+        ? (Number(creatorSharesBase) / Number(shareSupplyBase)) * 100
+        : 0;
+
     const offchainNames: Record<string, string> = {};
     for (const [addr, rec] of Object.entries(vaultMeta)) {
       if (rec.name) offchainNames[addr] = rec.name;
     }
+
+    const metaRec = vaultMeta[vaultAddr];
 
     return {
       address: vaultAddr,
@@ -258,7 +288,14 @@ async function enrichVaults(
       hasRemovedAsset,
       assets,
       chartPoints: buildAnchoredMockSeries(vaultAddr, sharePrice, 18),
-      lastAlert: vaultMeta[vaultAddr]?.lastAlert,
+      creatorSharesBase,
+      creatorSharesUi,
+      creatorStakeUsdc,
+      creatorStakePct,
+      thesis: metaRec?.thesis ?? SEEDED_VAULT_THESES[vaultAddr],
+      remixedFrom: metaRec?.remixedFrom,
+      lastAlert: metaRec?.lastAlert,
+      activity: metaRec?.activity ?? [],
     };
   });
 }
@@ -340,6 +377,32 @@ export function useVaultDetail(vaultAddressStr: string | undefined) {
       return enriched;
     },
     staleTime: 15_000,
+  });
+}
+
+export interface VaultChainSignature {
+  signature: string;
+  blockTimeSec: number | null;
+  failed: boolean;
+}
+
+/** Fetches the most recent confirmed Devnet signatures touching a vault PDA (1 fast RPC call). */
+export function useVaultSignatures(vaultAddressStr: string | undefined) {
+  const client = useClient<AppClient>();
+  return useQuery<VaultChainSignature[]>({
+    queryKey: ["tend", "vault-signatures", vaultAddressStr],
+    enabled: Boolean(vaultAddressStr),
+    queryFn: async () => {
+      const sigs = await client.rpc
+        .getSignaturesForAddress(address(vaultAddressStr!), { limit: 8 })
+        .send();
+      return sigs.map((s) => ({
+        signature: String(s.signature),
+        blockTimeSec: s.blockTime !== null ? Number(s.blockTime) : null,
+        failed: s.err !== null,
+      }));
+    },
+    staleTime: 20_000,
   });
 }
 
