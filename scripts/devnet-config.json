@@ -8,40 +8,144 @@
   "usdcMint": "HQDXZHAQixTQcr2mkyRsA5Z1rqThQMeKJam9EqW66PjD",
   "assets": [
     {
-      "symbol": "tSOL",
-      "name": "Test Solana",
+      "symbol": "tendSOL",
+      "name": "Tend Solana",
       "mint": "3AsLt1zz2Z84amibg4kVLYh4ahWbfoePYUyEU2y9PH11",
       "decimals": 9,
       "initialPriceUsdc": 150,
       "priceFeed": "QuYJEm6duarxGRNzin7UVqDAr24LT4x2QKLkxB3aSrP",
-      "approvedAsset": "3CFUNsnZF4FRZwJwKsqpXaRbMNDchT4dhmYdwaHA1X79"
+      "approvedAsset": "3CFUNsnZF4FRZwJwKsqpXaRbMNDchT4dhmYdwaHA1X79",
+      "category": "Crypto"
     },
     {
-      "symbol": "tJUP",
-      "name": "Test Jupiter",
+      "symbol": "tendJUP",
+      "name": "Tend Jupiter",
       "mint": "AeJmys5ZRkkpeYvWiq1kv2HU5Hi9vNNrN9mRqzJzXNGu",
       "decimals": 6,
       "initialPriceUsdc": 1,
       "priceFeed": "9qtDdBnQQSPounhcnWzK5gtdGC2vZWERhjvj5PXboVHp",
-      "approvedAsset": "6E8EZSLToN8QQj5KHC5Mmr1EaYhpLExMXvHEFNzQkFJi"
+      "approvedAsset": "6E8EZSLToN8QQj5KHC5Mmr1EaYhpLExMXvHEFNzQkFJi",
+      "category": "Crypto"
     },
     {
-      "symbol": "tWIF",
-      "name": "Test dogwifhat",
+      "symbol": "tendWIF",
+      "name": "Tend dogwifhat",
       "mint": "8VoS7K9JMUPbrTpCRSWvZH3TPteXsvc6ShLBPHaJQuth",
       "decimals": 6,
       "initialPriceUsdc": 2.5,
       "priceFeed": "DHfgG5amPmHFFfHqf5C4utt346N1KuqAQ2BWtMRKyKD7",
-      "approvedAsset": "kBF2a7MKJktV8hmibDxkFNe95mbEycW9c2VjgVppDJG"
+      "approvedAsset": "kBF2a7MKJktV8hmibDxkFNe95mbEycW9c2VjgVppDJG",
+      "category": "Crypto"
     },
     {
-      "symbol": "tPYTH",
-      "name": "Test Pyth",
+      "symbol": "tendPYTH",
+      "name": "Tend Pyth",
       "mint": "9ZZApbtBVaus5yq9P3CZcNqHdgwVGdnywmumWhb7p1um",
       "decimals": 6,
       "initialPriceUsdc": 0.4,
       "priceFeed": "7WoQdpM3MMk4EKW33HAU3SvkjkXrUCkkhUv7tL3kjinE",
-      "approvedAsset": "FuxJpAgdT4sVnCh9FgVAugCAs1Q7qP1F6Hhpmv2mnhbU"
+      "approvedAsset": "FuxJpAgdT4sVnCh9FgVAugCAs1Q7qP1F6Hhpmv2mnhbU",
+      "category": "Crypto"
+    },
+    {
+      "symbol": "tendNVDA",
+      "name": "Tend NVIDIA",
+      "category": "Stocks",
+      "mint": "391qcfVpFDYofBb13An353hFinjy2qAWTqgRMGvru859",
+      "decimals": 6,
+      "initialPriceUsdc": 135,
+      "priceFeed": "3jQE4g8rhZEjbHT9VWjae22bY1qUZkCEjorK5VHjDLuJ",
+      "approvedAsset": "CK8jJsA7ZMS51Anh8zG7z7bcpmxhgkH1FqSKsBNbKjoD"
+    },
+    {
+      "symbol": "tendAAPL",
+      "name": "Tend Apple",
+      "category": "Stocks",
+      "mint": "2QJyz8F8sBtC2zzmx5rjjkmPs3CGCQ9FQnU7bFBDUotw",
+      "decimals": 6,
+      "initialPriceUsdc": 230,
+      "priceFeed": "5gRGorZcdsHTk5KsDqtGtnLJqmRhg6AbKkYauBMwXsWH",
+      "approvedAsset": "GwZdRtuYTZBxi8NRwRLt8o43SKbXQmGrWm3tQJryuWTh"
+    },
+    {
+      "symbol": "tendTSLA",
+      "name": "Tend Tesla",
+      "category": "Stocks",
+      "mint": "13SwixEpztqRmT3XKwTdN64pnxTsTAkReNFNJmut45qE",
+      "decimals": 6,
+      "initialPriceUsdc": 340,
+      "priceFeed": "AodXeWD9ks7TU5w6o2rMEuwn7AueMsp56Koq1W47kjHQ",
+      "approvedAsset": "GhMs4d7bcyquqsAcfTK6T9RX5XtCU7i9KZGu3rpT5duV"
+    },
+    {
+      "symbol": "tendMSFT",
+      "name": "Tend Microsoft",
+      "category": "Stocks",
+      "mint": "4kjwXKspFDVPXSvJSxyGEAh1syebW9VS7mm2c6LaoYRu",
+      "decimals": 6,
+      "initialPriceUsdc": 420,
+      "priceFeed": "G48fFJwivdup3kiDwY3EnH8PqLtLXP1x4FXR7zQHFnUU",
+      "approvedAsset": "5qzCu2k1C3QVcx3NaNSKxfsgaDCW8pB1nNbt28bipaUW"
+    },
+    {
+      "symbol": "tendCOIN",
+      "name": "Tend Coinbase",
+      "category": "Stocks",
+      "mint": "3xVk4wwi1wgYJrJpgLuz4Kv2S3CuBVCfB2qQ5N85tRYV",
+      "decimals": 6,
+      "initialPriceUsdc": 280,
+      "priceFeed": "EDwbtuu8XuFdHXDiWro4KTv4Gs4AnZFQHdeDezvisQ5P",
+      "approvedAsset": "EWjeWqSrqsS1xEceX7d5HH3L8PYTW7j8TWp4Gcg3b2dy"
+    },
+    {
+      "symbol": "tendSPY",
+      "name": "Tend S&P 500",
+      "category": "ETFs",
+      "mint": "H3RnLs51FzZHwRif8rLY6x5sTrgCiG4JtoB6aF67Jig9",
+      "decimals": 6,
+      "initialPriceUsdc": 600,
+      "priceFeed": "33UX1kE2FEhbVKHdTAd8M41dgRNYRFZNuntGy2QqknoR",
+      "approvedAsset": "4jbSBSvpWMJi2DFBdv48wp7b3aUBLSk2EhXEMbhmiSzv"
+    },
+    {
+      "symbol": "tendQQQ",
+      "name": "Tend Nasdaq 100",
+      "category": "ETFs",
+      "mint": "4iPfZcERKq8JXxtShTykaMBH9ivfaDeGjhmdeyWeUHea",
+      "decimals": 6,
+      "initialPriceUsdc": 510,
+      "priceFeed": "9m9LqieXzo4QkuGiRrJ2oAwQiFYKkMPqDUGJ8dkuFvTG",
+      "approvedAsset": "DSWp3XrGgPWmY1JvSfDYPKt8ZcdkBXWgyZBdYRTWXhSC"
+    },
+    {
+      "symbol": "tendGOLD",
+      "name": "Tend Gold",
+      "category": "Commodities",
+      "mint": "D75HrUGLUEW28LimH3Q9LHL1Ebb2x1P4jQWSQs8vZuti",
+      "decimals": 6,
+      "initialPriceUsdc": 2650,
+      "priceFeed": "B9ErghssjHRKuLLbdhor7cnD6aTCFFfPbpB2tzyL78jU",
+      "approvedAsset": "7DGDQEjxEaLZTkzxa6dqt9NUyk3cHFUXRvCpqtjhkcm9"
+    },
+    {
+      "symbol": "tendSLV",
+      "name": "Tend Silver",
+      "category": "Commodities",
+      "mint": "5oFZNWQvbXKmG4E32WPQZaiaZ5uD6yrCVYzbzNmaZXC1",
+      "decimals": 6,
+      "initialPriceUsdc": 31,
+      "priceFeed": "AsxdFzi4gDyUqJ4BQnW4wrSyQWXpoR1VFYkSfo11F5yJ",
+      "approvedAsset": "9ByJcMzfWcVqND3Ak59JUB4xhWDLWNKaE417xe45T3yV"
+    },
+    {
+      "symbol": "tendTBILL",
+      "name": "Tend US Treasury",
+      "category": "Treasuries",
+      "mint": "6YJewzqVPmjKFiTnjsCqeBEPJqwos2hvQvwu6Kgux117",
+      "decimals": 6,
+      "initialPriceUsdc": 100.5,
+      "priceFeed": "28kpKKMuJBnm4BU6YQnXaktihph63WKNWkG3iFTpqxrZ",
+      "approvedAsset": "J2xry2fxFZCGUNtUMu7JYXZkr6h67aMiDP8TozSipFnS"
     }
   ],
   "vaults": [

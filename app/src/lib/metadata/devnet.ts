@@ -1,6 +1,11 @@
 import { address, type Address } from "@solana/kit";
 
-export type TokenCategory = "Majors" | "DeFi" | "LSTs" | "Memes" | "Infra";
+export type TokenCategory =
+  | "Crypto"
+  | "Stocks"
+  | "ETFs"
+  | "Commodities"
+  | "Treasuries";
 
 export interface TokenMeta {
   mint: Address;
@@ -19,33 +24,108 @@ export const DEVNET_USDC_MINT: Address = address(
 );
 
 export const SEEDED_TOKENS: Record<string, TokenMeta> = {
+  // Crypto
   "3AsLt1zz2Z84amibg4kVLYh4ahWbfoePYUyEU2y9PH11": {
     mint: address("3AsLt1zz2Z84amibg4kVLYh4ahWbfoePYUyEU2y9PH11"),
-    symbol: "tSOL",
-    name: "Test Solana",
+    symbol: "tendSOL",
+    name: "Tend Solana",
     decimals: 9,
-    category: "Majors",
+    category: "Crypto",
   },
   AeJmys5ZRkkpeYvWiq1kv2HU5Hi9vNNrN9mRqzJzXNGu: {
     mint: address("AeJmys5ZRkkpeYvWiq1kv2HU5Hi9vNNrN9mRqzJzXNGu"),
-    symbol: "tJUP",
-    name: "Test Jupiter",
+    symbol: "tendJUP",
+    name: "Tend Jupiter",
     decimals: 6,
-    category: "DeFi",
+    category: "Crypto",
   },
   "8VoS7K9JMUPbrTpCRSWvZH3TPteXsvc6ShLBPHaJQuth": {
     mint: address("8VoS7K9JMUPbrTpCRSWvZH3TPteXsvc6ShLBPHaJQuth"),
-    symbol: "tWIF",
-    name: "Test dogwifhat",
+    symbol: "tendWIF",
+    name: "Tend dogwifhat",
     decimals: 6,
-    category: "Memes",
+    category: "Crypto",
   },
   "9ZZApbtBVaus5yq9P3CZcNqHdgwVGdnywmumWhb7p1um": {
     mint: address("9ZZApbtBVaus5yq9P3CZcNqHdgwVGdnywmumWhb7p1um"),
-    symbol: "tPYTH",
-    name: "Test Pyth",
+    symbol: "tendPYTH",
+    name: "Tend Pyth",
     decimals: 6,
-    category: "Infra",
+    category: "Crypto",
+  },
+  // Tokenized Equities (Stocks)
+  "391qcfVpFDYofBb13An353hFinjy2qAWTqgRMGvru859": {
+    mint: address("391qcfVpFDYofBb13An353hFinjy2qAWTqgRMGvru859"),
+    symbol: "tendNVDA",
+    name: "Tend NVIDIA",
+    decimals: 6,
+    category: "Stocks",
+  },
+  "2QJyz8F8sBtC2zzmx5rjjkmPs3CGCQ9FQnU7bFBDUotw": {
+    mint: address("2QJyz8F8sBtC2zzmx5rjjkmPs3CGCQ9FQnU7bFBDUotw"),
+    symbol: "tendAAPL",
+    name: "Tend Apple",
+    decimals: 6,
+    category: "Stocks",
+  },
+  "13SwixEpztqRmT3XKwTdN64pnxTsTAkReNFNJmut45qE": {
+    mint: address("13SwixEpztqRmT3XKwTdN64pnxTsTAkReNFNJmut45qE"),
+    symbol: "tendTSLA",
+    name: "Tend Tesla",
+    decimals: 6,
+    category: "Stocks",
+  },
+  "4kjwXKspFDVPXSvJSxyGEAh1syebW9VS7mm2c6LaoYRu": {
+    mint: address("4kjwXKspFDVPXSvJSxyGEAh1syebW9VS7mm2c6LaoYRu"),
+    symbol: "tendMSFT",
+    name: "Tend Microsoft",
+    decimals: 6,
+    category: "Stocks",
+  },
+  "3xVk4wwi1wgYJrJpgLuz4Kv2S3CuBVCfB2qQ5N85tRYV": {
+    mint: address("3xVk4wwi1wgYJrJpgLuz4Kv2S3CuBVCfB2qQ5N85tRYV"),
+    symbol: "tendCOIN",
+    name: "Tend Coinbase",
+    decimals: 6,
+    category: "Stocks",
+  },
+  // Tokenized Index ETFs
+  H3RnLs51FzZHwRif8rLY6x5sTrgCiG4JtoB6aF67Jig9: {
+    mint: address("H3RnLs51FzZHwRif8rLY6x5sTrgCiG4JtoB6aF67Jig9"),
+    symbol: "tendSPY",
+    name: "Tend S&P 500",
+    decimals: 6,
+    category: "ETFs",
+  },
+  "4iPfZcERKq8JXxtShTykaMBH9ivfaDeGjhmdeyWeUHea": {
+    mint: address("4iPfZcERKq8JXxtShTykaMBH9ivfaDeGjhmdeyWeUHea"),
+    symbol: "tendQQQ",
+    name: "Tend Nasdaq 100",
+    decimals: 6,
+    category: "ETFs",
+  },
+  // Tokenized Commodities
+  D75HrUGLUEW28LimH3Q9LHL1Ebb2x1P4jQWSQs8vZuti: {
+    mint: address("D75HrUGLUEW28LimH3Q9LHL1Ebb2x1P4jQWSQs8vZuti"),
+    symbol: "tendGOLD",
+    name: "Tend Gold",
+    decimals: 6,
+    category: "Commodities",
+  },
+  "5oFZNWQvbXKmG4E32WPQZaiaZ5uD6yrCVYzbzNmaZXC1": {
+    mint: address("5oFZNWQvbXKmG4E32WPQZaiaZ5uD6yrCVYzbzNmaZXC1"),
+    symbol: "tendSLV",
+    name: "Tend Silver",
+    decimals: 6,
+    category: "Commodities",
+  },
+  // Tokenized Treasuries
+  "6YJewzqVPmjKFiTnjsCqeBEPJqwos2hvQvwu6Kgux117": {
+    mint: address("6YJewzqVPmjKFiTnjsCqeBEPJqwos2hvQvwu6Kgux117"),
+    symbol: "tendTBILL",
+    name: "Tend US Treasury",
+    decimals: 6,
+    category: "Treasuries",
   },
 };
 
@@ -68,7 +148,7 @@ export function getTokenMeta(mint: Address, decimals = 6): TokenMeta {
     symbol: mint.slice(0, 4).toUpperCase(),
     name: shortenAddress(mint),
     decimals,
-    category: "DeFi",
+    category: "Crypto",
   };
 }
 

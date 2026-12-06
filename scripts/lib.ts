@@ -19,6 +19,7 @@ export const CONFIG_PATH = path.join(__dirname, "devnet-config.json");
 export interface DevnetAssetConfig {
   symbol: string;
   name: string;
+  category?: string;
   mint: string;
   decimals: number;
   initialPriceUsdc: number;

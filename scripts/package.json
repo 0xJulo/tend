@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "seed": "tsx seed.ts",
+    "seed:rwa": "tsx seed-rwa-and-metadata.ts",
     "faucet": "tsx faucet.ts",
     "settle": "tsx settle.ts"
   },
