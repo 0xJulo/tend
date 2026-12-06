@@ -15,7 +15,11 @@ import {
   fetchConfig,
   findConfigPda,
   findReservePda,
+  findShareMintPda,
+  findVaultPda,
+  getCreateVaultInstructionAsync,
   getDepositInstructionAsync,
+  getRebalanceInstructionAsync,
   getRedeemCashInstructionAsync,
   getRedeemTokensInstructionAsync,
   getSettlePositionInstructionAsync,
@@ -24,6 +28,7 @@ import {
 } from "@/generated";
 import type { AppClient } from "@/lib/solana/client";
 import {
+  buildCreateVaultRemainingAccounts,
   buildRedeemTokensRemainingAccounts,
   buildReserveSwapRemainingAccounts,
   buildSettleRemainingAccounts,
@@ -399,6 +404,217 @@ export function useSettlePosition() {
       await invalidateVaultAndPortfolio(queryClient, vault.address);
 
       return { signature, vaultAddress: vault.address, targetUser: userAddr };
+    },
+  });
+}
+
+export interface CreateVaultParams {
+  name: string;
+  assetMints: readonly [Address, Address, Address, Address];
+  weightsBps: readonly [number, number, number, number];
+  config?: Config;
+  existingVaults?: readonly EnrichedVault[];
+}
+
+export interface CreateVaultResult {
+  signature: string;
+  vaultAddress: Address;
+  shareMint: Address;
+  vaultId: bigint;
+  name: string;
+}
+
+/**
+ * `IX-03 create_vault` — creates a new Creator 4 vault PDA, Token-2022
+ * non-transferable share mint, 4 vault token ATAs, and creator/treasury share
+ * ATAs, then saves the public display name via `/api/vault-meta`.
+ */
+export function useCreateVault() {
+  const client = useClient<AppClient>();
+  const queryClient = useQueryClient();
+
+  return useMutation<CreateVaultResult, unknown, CreateVaultParams>({
+    mutationFn: async ({
+      name,
+      assetMints,
+      weightsBps,
+      config,
+      existingVaults,
+    }) => {
+      const connected = client.wallet.getState().connected;
+      if (!connected || !connected.signer) {
+        throw new Error("Connect a Solana Devnet wallet to create a vault.");
+      }
+
+      const creator = client.payer;
+      const [configPda] = await findConfigPda();
+      const activeConfig =
+        config ?? (await fetchConfig(client.rpc, configPda)).data;
+
+      // Pick the next unused sequential vaultId for this creator wallet
+      let vaultId = 1n;
+      if (existingVaults) {
+        for (const v of existingVaults) {
+          if (v.authority === creator.address && v.vaultId >= vaultId) {
+            vaultId = v.vaultId + 1n;
+          }
+        }
+      }
+
+      let vaultPda: Address;
+      for (let attempts = 0; attempts < 10; attempts++) {
+        const [candidate] = await findVaultPda({
+          creator: creator.address,
+          vaultId,
+        });
+        const [existing] = await fetchEncodedAccounts(client.rpc, [candidate]);
+        if (!existing?.exists) {
+          vaultPda = candidate;
+          break;
+        }
+        vaultId += 1n;
+      }
+      vaultPda ??= (await findVaultPda({ creator: creator.address, vaultId }))[0];
+
+      const [shareMintPda] = await findShareMintPda({ vault: vaultPda });
+      const [creatorShares, treasuryShares, remainingAccounts] =
+        await Promise.all([
+          findShareAta(creator.address, shareMintPda),
+          findShareAta(activeConfig.treasury, shareMintPda),
+          buildCreateVaultRemainingAccounts(vaultPda, assetMints),
+        ]);
+
+      const baseIx = await getCreateVaultInstructionAsync({
+        creator,
+        config: configPda,
+        treasury: activeConfig.treasury,
+        vault: vaultPda,
+        shareMint: shareMintPda,
+        creatorShares,
+        treasuryShares,
+        usdcMint: activeConfig.usdcMint,
+        vaultId,
+        weights: [...weightsBps],
+      });
+
+      const fullIx = {
+        ...baseIx,
+        accounts: [...baseIx.accounts, ...remainingAccounts],
+      };
+
+      const result = await client.sendTransaction([fullIx]);
+      const signature = String(result.context.signature);
+
+      const cleanName = name.trim().slice(0, 32) || `Vault #${vaultId}`;
+      try {
+        await fetch("/api/vault-meta", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            vaultAddress: vaultPda,
+            name: cleanName,
+          }),
+        });
+      } catch {
+        // Vault is already live on-chain; fallback display name still works.
+      }
+
+      await invalidateVaultAndPortfolio(queryClient, vaultPda);
+
+      return {
+        signature,
+        vaultAddress: vaultPda,
+        shareMint: shareMintPda,
+        vaultId,
+        name: cleanName,
+      };
+    },
+  });
+}
+
+export interface RebalanceParams {
+  vault: EnrichedVault;
+  newWeightsBps: readonly [number, number, number, number];
+  config?: Config;
+}
+
+export interface RebalanceResult {
+  signature: string;
+  vaultAddress: Address;
+  newWeightsBps: readonly [number, number, number, number];
+}
+
+/**
+ * `IX-05 rebalance` — updates a Creator 4 vault's target weights and settles
+ * overweight/underweight token swaps atomically through the Devnet Reserve,
+ * then publishes a holder alert banner via `/api/vault-meta`.
+ */
+export function useRebalance() {
+  const client = useClient<AppClient>();
+  const queryClient = useQueryClient();
+
+  return useMutation<RebalanceResult, unknown, RebalanceParams>({
+    mutationFn: async ({ vault, newWeightsBps, config }) => {
+      const connected = client.wallet.getState().connected;
+      if (!connected || !connected.signer) {
+        throw new Error("Connect the vault creator wallet to rebalance.");
+      }
+
+      const creator = client.payer;
+      if (creator.address !== vault.authority) {
+        throw new Error("Only this vault's creator wallet can rebalance it.");
+      }
+
+      const [[configPda], [reservePda]] = await Promise.all([
+        findConfigPda(),
+        findReservePda(),
+      ]);
+
+      const remainingAccounts = await buildReserveSwapRemainingAccounts(
+        vault.address,
+        reservePda,
+        vault.assets.map((a) => a.mint),
+      );
+
+      const baseIx = await getRebalanceInstructionAsync({
+        creator,
+        config: configPda,
+        vault: vault.address,
+        reserve: reservePda,
+        newWeights: [...newWeightsBps],
+      });
+
+      const fullIx = {
+        ...baseIx,
+        accounts: [...baseIx.accounts, ...remainingAccounts],
+      };
+
+      const result = await client.sendTransaction([fullIx]);
+      const signature = String(result.context.signature);
+
+      const pctSummary = newWeightsBps
+        .map((bps) => `${Math.round(bps / 100)}%`)
+        .join(" / ");
+      try {
+        await fetch("/api/vault-meta", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            vaultAddress: vault.address,
+            name: vault.name,
+            alert: {
+              message: `${vault.name} weights updated to ${pctSummary} by creator.`,
+              txSignature: signature,
+            },
+          }),
+        });
+      } catch {
+        // Rebalance already confirmed on-chain
+      }
+
+      await invalidateVaultAndPortfolio(queryClient, vault.address);
+
+      return { signature, vaultAddress: vault.address, newWeightsBps };
     },
   });
 }

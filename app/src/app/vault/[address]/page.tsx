@@ -232,8 +232,35 @@ export default function VaultDetailPage() {
               {vault.hasRemovedAsset && (
                 <Chip tone="warning">Contains removed asset</Chip>
               )}
+              {connected?.account.address === vault.authority && (
+                <Link href={`/rebalance/${vault.address}`}>
+                  <PillButton variant="secondary" size="sm">
+                    Rebalance weights
+                  </PillButton>
+                </Link>
+              )}
             </div>
           </div>
+
+          {/* Creator Rebalance Holder Alert Banner (when published via /api/vault-meta) */}
+          {vault.lastAlert && (
+            <TendPanel className="px-4 py-3 border-tend-accent/40 bg-tend-accent/5 flex flex-wrap items-center justify-between gap-2 text-[13px]">
+              <div className="flex items-center gap-2.5">
+                <span className="h-2 w-2 shrink-0 rounded-full bg-tend-accent" />
+                <span className="text-tend-text">{vault.lastAlert.message}</span>
+              </div>
+              {vault.lastAlert.txSignature && (
+                <a
+                  href={`https://explorer.solana.com/tx/${vault.lastAlert.txSignature}?cluster=devnet`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[12px] font-medium text-tend-accent hover:underline underline-offset-2 shrink-0"
+                >
+                  View tx ↗
+                </a>
+              )}
+            </TendPanel>
+          )}
 
           {/* Inset Performance Chart Panel */}
           <TendPanel className="p-5 flex flex-col gap-4">

@@ -32,3 +32,4 @@ yarn-error.log*
 docs/
 GEMINI.md
 AGENTS.md
+.tend-vault-meta.json

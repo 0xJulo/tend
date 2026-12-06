@@ -18,6 +18,7 @@ import {
   decodeToken as decodeToken2022,
 } from "@solana-program/token-2022";
 import {
+  APPROVED_ASSET_DISCRIMINATOR,
   decodeApprovedAsset,
   decodeMockPrice,
   decodeUserPosition,
@@ -27,12 +28,17 @@ import {
   findConfigPda,
   findPriceFeedPda,
   findUserPositionPda,
+  getApprovedAssetDecoder,
   getVaultDecoder,
   TEND_PROGRAM_ADDRESS,
   VAULT_DISCRIMINATOR,
   type Config,
   type Vault,
 } from "@/generated";
+import type {
+  VaultAlertRecord,
+  VaultMetaStore,
+} from "@/app/api/vault-meta/route";
 import { PRICE_SCALE } from "@/generated/constants/tend";
 import type { AppClient } from "@/lib/solana/client";
 import { findShareAta, findSplAta } from "@/lib/solana/atas";
@@ -50,6 +56,7 @@ import {
   DEVNET_USDC_MINT,
   getTokenMeta,
   getVaultDisplayName,
+  type TokenCategory,
 } from "@/lib/metadata/devnet";
 
 export interface EnrichedVaultAsset {
@@ -87,6 +94,31 @@ export interface EnrichedVault {
   hasRemovedAsset: boolean;
   assets: EnrichedVaultAsset[];
   chartPoints: number[];
+  lastAlert?: VaultAlertRecord;
+}
+
+export interface LiveApprovedAsset {
+  approvedAssetPda: Address;
+  mint: Address;
+  priceFeedPda: Address;
+  symbol: string;
+  name: string;
+  category: TokenCategory;
+  decimals: number;
+  active: boolean;
+  priceUsdcBase: bigint;
+  priceUsdc: number;
+}
+
+async function fetchVaultMetaMap(): Promise<VaultMetaStore> {
+  try {
+    const res = await fetch("/api/vault-meta", { cache: "no-store" });
+    if (!res.ok) return {};
+    const data = (await res.json()) as { vaults?: VaultMetaStore };
+    return data.vaults ?? {};
+  } catch {
+    return {};
+  }
 }
 
 /** Fetches any number of accounts in chunks of 100 (Solana RPC limit for getMultipleAccounts). */
@@ -110,6 +142,7 @@ async function fetchEncodedAccountsBatched(
 async function enrichVaults(
   client: AppClient,
   rawVaults: ReadonlyArray<{ address: Address; data: Vault }>,
+  vaultMeta: VaultMetaStore,
 ): Promise<EnrichedVault[]> {
   if (rawVaults.length === 0) return [];
 
@@ -201,10 +234,15 @@ async function enrichVaults(
     const sharePrice = fromBaseUnits(sharePriceBase, 6);
     const returnPct = (sharePrice - 1.0) * 100;
 
+    const offchainNames: Record<string, string> = {};
+    for (const [addr, rec] of Object.entries(vaultMeta)) {
+      if (rec.name) offchainNames[addr] = rec.name;
+    }
+
     return {
       address: vaultAddr,
       vaultId: data.vaultId,
-      name: getVaultDisplayName(vaultAddr, data.vaultId),
+      name: getVaultDisplayName(vaultAddr, data.vaultId, offchainNames),
       authority: data.authority,
       depositMint: data.depositMint,
       shareMint: data.shareMint,
@@ -220,6 +258,7 @@ async function enrichVaults(
       hasRemovedAsset,
       assets,
       chartPoints: buildAnchoredMockSeries(vaultAddr, sharePrice, 18),
+      lastAlert: vaultMeta[vaultAddr]?.lastAlert,
     };
   });
 }
@@ -248,20 +287,23 @@ export function useVaults() {
         VAULT_DISCRIMINATOR,
       ) as Base58EncodedBytes;
 
-      const programAccounts = await client.rpc
-        .getProgramAccounts(TEND_PROGRAM_ADDRESS, {
-          encoding: "base64",
-          filters: [
-            {
-              memcmp: {
-                offset: 0n,
-                bytes: discBase58,
-                encoding: "base58",
+      const [programAccounts, vaultMeta] = await Promise.all([
+        client.rpc
+          .getProgramAccounts(TEND_PROGRAM_ADDRESS, {
+            encoding: "base64",
+            filters: [
+              {
+                memcmp: {
+                  offset: 0n,
+                  bytes: discBase58,
+                  encoding: "base58",
+                },
               },
-            },
-          ],
-        })
-        .send();
+            ],
+          })
+          .send(),
+        fetchVaultMetaMap(),
+      ]);
 
       const decoder = getVaultDecoder();
       const b64Encoder = getBase64Encoder();
@@ -271,7 +313,7 @@ export function useVaults() {
         data: decoder.decode(b64Encoder.encode(item.account.data[0])),
       }));
 
-      const enriched = await enrichVaults(client, decoded);
+      const enriched = await enrichVaults(client, decoded, vaultMeta);
       return enriched.sort((a, b) => Number(a.vaultId - b.vaultId));
     },
     staleTime: 20_000,
@@ -286,13 +328,101 @@ export function useVaultDetail(vaultAddressStr: string | undefined) {
     enabled: Boolean(vaultAddressStr),
     queryFn: async () => {
       const vaultAddr = address(vaultAddressStr!);
-      const acc = await fetchVault(client.rpc, vaultAddr);
-      const [enriched] = await enrichVaults(client, [
-        { address: acc.address, data: acc.data },
+      const [acc, vaultMeta] = await Promise.all([
+        fetchVault(client.rpc, vaultAddr),
+        fetchVaultMetaMap(),
       ]);
+      const [enriched] = await enrichVaults(
+        client,
+        [{ address: acc.address, data: acc.data }],
+        vaultMeta,
+      );
       return enriched;
     },
     staleTime: 15_000,
+  });
+}
+
+/** Fetches all on-chain `ApprovedAsset` + `MockPrice` accounts from Devnet (active + inactive). */
+export function useApprovedAssets(onlyActive = true) {
+  const client = useClient<AppClient>();
+
+  return useQuery<LiveApprovedAsset[]>({
+    queryKey: ["tend", "approved-assets", onlyActive],
+    queryFn: async () => {
+      const discBase58 = getBase58Decoder().decode(
+        APPROVED_ASSET_DISCRIMINATOR,
+      ) as Base58EncodedBytes;
+
+      const accounts = await client.rpc
+        .getProgramAccounts(TEND_PROGRAM_ADDRESS, {
+          encoding: "base64",
+          filters: [
+            {
+              memcmp: {
+                offset: 0n,
+                bytes: discBase58,
+                encoding: "base58",
+              },
+            },
+          ],
+        })
+        .send();
+
+      const decoder = getApprovedAssetDecoder();
+      const b64Encoder = getBase64Encoder();
+
+      const decoded = accounts
+        .map((item) => ({
+          approvedAssetPda: item.pubkey,
+          data: decoder.decode(b64Encoder.encode(item.account.data[0])),
+        }))
+        .filter((item) => (onlyActive ? item.data.active : true));
+
+      if (decoded.length === 0) return [];
+
+      const priceFeeds = decoded.map((d) => d.data.priceFeed);
+      const fetchedPrices = await fetchEncodedAccountsBatched(
+        client,
+        priceFeeds,
+      );
+
+      const categoryOrder: Record<TokenCategory, number> = {
+        Crypto: 0,
+        Stocks: 1,
+        ETFs: 2,
+        Commodities: 3,
+        Treasuries: 4,
+      };
+
+      return decoded
+        .map(({ approvedAssetPda, data }) => {
+          const priceRaw = fetchedPrices.get(data.priceFeed);
+          const priceUsdcBase =
+            priceRaw && priceRaw.exists
+              ? decodeMockPrice(priceRaw).data.price
+              : 0n;
+          const meta = getTokenMeta(data.mint, data.decimals);
+          return {
+            approvedAssetPda,
+            mint: data.mint,
+            priceFeedPda: data.priceFeed,
+            symbol: meta.symbol,
+            name: meta.name,
+            category: meta.category,
+            decimals: data.decimals,
+            active: data.active,
+            priceUsdcBase,
+            priceUsdc: fromBaseUnits(priceUsdcBase, 6),
+          };
+        })
+        .sort((a, b) => {
+          const catDiff = categoryOrder[a.category] - categoryOrder[b.category];
+          if (catDiff !== 0) return catDiff;
+          return a.symbol.localeCompare(b.symbol);
+        });
+    },
+    staleTime: 30_000,
   });
 }
 
