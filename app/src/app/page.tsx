@@ -20,6 +20,7 @@ import {
   useConfig,
   useVaults,
   useWalletUsdcBalance,
+  type EnrichedVault,
 } from "@/hooks/useTendData";
 import { useDeposit } from "@/hooks/useTendActions";
 import {
@@ -29,12 +30,19 @@ import {
   fromBaseUnits,
   toBaseUnits,
 } from "@/lib/solana/math";
-import { shortenAddress } from "@/lib/metadata/devnet";
+import { getTokenMeta, shortenAddress } from "@/lib/metadata/devnet";
 
 const X_LABELS = ["Launch", "1W", "2W", "3W", "4W", "Now"] as const;
 const RANGES = ["1W", "1M", "All"] as const;
 const QUICK_AMOUNTS = [50, 100, 500, 1000] as const;
 type SortMode = "all" | "return" | "tvl";
+type ThemeFilter = "all" | "crypto" | "rwa" | "remixes";
+
+function isRwaVault(vault: EnrichedVault): boolean {
+  return vault.assets.some(
+    (a) => getTokenMeta(a.mint, a.decimals).category !== "Crypto",
+  );
+}
 
 function formatTvl(usdc: number): string {
   if (usdc >= 1_000_000) return `$${(usdc / 1_000_000).toFixed(2)}M`;
@@ -58,6 +66,7 @@ export default function DiscoverPage() {
   const { data: config } = useConfig();
   const { data: usdcBalance } = useWalletUsdcBalance(config?.usdcMint);
 
+  const [theme, setTheme] = useState<ThemeFilter>("all");
   const [sortBy, setSortBy] = useState<SortMode>("all");
   const [selectedRange, setSelectedRange] =
     useState<(typeof RANGES)[number]>("All");
@@ -69,13 +78,32 @@ export default function DiscoverPage() {
     [vaults, investVaultAddr],
   );
 
+  const themeCounts = useMemo(() => {
+    const list = vaults ?? [];
+    let crypto = 0;
+    let rwa = 0;
+    let remixes = 0;
+    for (const v of list) {
+      if (isRwaVault(v)) rwa += 1;
+      else crypto += 1;
+      if (v.remixedFrom) remixes += 1;
+    }
+    return { all: list.length, crypto, rwa, remixes };
+  }, [vaults]);
+
   const sortedVaults = useMemo(() => {
     if (!vaults) return [];
-    const copy = [...vaults];
+    const filtered = vaults.filter((v) => {
+      if (theme === "crypto") return !isRwaVault(v);
+      if (theme === "rwa") return isRwaVault(v);
+      if (theme === "remixes") return Boolean(v.remixedFrom);
+      return true;
+    });
+    const copy = [...filtered];
     if (sortBy === "return") return copy.sort((a, b) => b.returnPct - a.returnPct);
     if (sortBy === "tvl") return copy.sort((a, b) => b.tvlUsdc - a.tvlUsdc);
     return copy;
-  }, [vaults, sortBy]);
+  }, [vaults, theme, sortBy]);
 
   // Exact BigInt preview math mirroring `programs/tend/src/math.rs`
   const depositFeeBps = config?.depositFeeBps ?? 50;
@@ -135,12 +163,59 @@ export default function DiscoverPage() {
 
   return (
     <div className="w-full px-6 lg:px-10 pt-5 pb-16">
-      {/* Filter & live Devnet status bar */}
+      {/* Theme filter pills (left) + Sort pills & Refresh (right) */}
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {(
             [
-              { key: "all", label: "All vaults" },
+              { key: "all", label: "All", count: themeCounts.all },
+              { key: "crypto", label: "Crypto", count: themeCounts.crypto },
+              {
+                key: "rwa",
+                label: "RWA & Stocks",
+                count: themeCounts.rwa,
+              },
+              {
+                key: "remixes",
+                label: "Remixes",
+                count: themeCounts.remixes,
+              },
+            ] as const
+          ).map((chip) => {
+            const active = theme === chip.key;
+            return (
+              <button
+                key={chip.key}
+                type="button"
+                onClick={() => setTheme(chip.key)}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] border transition cursor-pointer ${
+                  active
+                    ? "bg-tend-accent border-tend-accent font-semibold text-tend-ink"
+                    : "bg-tend-chip border-tend-border text-tend-muted hover:text-tend-text"
+                }`}
+              >
+                <span>{chip.label}</span>
+                {vaults && (
+                  <span
+                    className={`text-[11px] tabular-nums ${
+                      active ? "text-tend-ink/75" : "text-tend-axis"
+                    }`}
+                  >
+                    {chip.count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-[12px] text-tend-muted mr-1 hidden sm:inline">
+            Sort:
+          </span>
+          {(
+            [
+              { key: "all", label: "Featured" },
               { key: "return", label: "Top return" },
               { key: "tvl", label: "Highest TVL" },
             ] as const
@@ -151,7 +226,7 @@ export default function DiscoverPage() {
                 key={tab.key}
                 type="button"
                 onClick={() => setSortBy(tab.key)}
-                className={`inline-flex items-center rounded-full px-3.5 py-1.5 text-[13px] border transition cursor-pointer ${
+                className={`inline-flex items-center rounded-full px-3 py-1 text-[12px] border transition cursor-pointer ${
                   active
                     ? "bg-tend-chip-active border-tend-border font-medium text-tend-text"
                     : "bg-tend-chip border-tend-border text-tend-muted hover:text-tend-text"
@@ -161,19 +236,11 @@ export default function DiscoverPage() {
               </button>
             );
           })}
-        </div>
-
-        <div className="flex items-center gap-2.5 text-[13px] text-tend-muted">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full bg-tend-accent" />
-            Live Solana Devnet
-            {vaults ? ` · ${vaults.length} vaults` : ""}
-          </span>
           <button
             type="button"
             onClick={() => refetch()}
             disabled={isFetching}
-            className="rounded-full bg-tend-chip border border-tend-border px-3 py-1 text-[12px] font-medium text-tend-text hover:bg-tend-chip-active transition cursor-pointer disabled:opacity-50"
+            className="ml-1 rounded-full bg-tend-chip border border-tend-border px-3 py-1 text-[12px] font-medium text-tend-text hover:bg-tend-chip-active transition cursor-pointer disabled:opacity-50"
           >
             {isFetching ? "Refreshing…" : "Refresh"}
           </button>
@@ -229,16 +296,33 @@ export default function DiscoverPage() {
       {!isLoading && !isError && sortedVaults.length === 0 && (
         <TendCard className="p-10 text-center flex flex-col items-center gap-3">
           <p className="text-[20px] font-semibold text-tend-text">
-            No Creator 4 vaults found on Devnet yet
+            {theme === "all"
+              ? "No Creator 4 vaults found on Devnet yet"
+              : theme === "remixes"
+                ? "No remixed vaults yet"
+                : `No ${theme === "rwa" ? "RWA & Stocks" : "Crypto"} vaults yet`}
           </p>
           <p className="text-[14px] text-tend-muted max-w-md">
-            Launch the first Creator 4 vault with four approved Devnet assets.
+            {theme === "remixes"
+              ? "Open any vault and click Remix to fork its 4-asset thesis into your own spin."
+              : "Launch a Creator 4 vault with any four approved Crypto or RWA assets."}
           </p>
-          <Link href="/create" className="mt-2">
-            <PillButton variant="primary" size="md">
-              Create first vault
-            </PillButton>
-          </Link>
+          <div className="mt-2 flex items-center gap-2.5">
+            {theme !== "all" && (
+              <PillButton
+                variant="secondary"
+                size="md"
+                onClick={() => setTheme("all")}
+              >
+                Show all vaults
+              </PillButton>
+            )}
+            <Link href="/create">
+              <PillButton variant="primary" size="md">
+                Create a vault
+              </PillButton>
+            </Link>
+          </div>
         </TendCard>
       )}
 
@@ -257,9 +341,12 @@ export default function DiscoverPage() {
                   <div className="flex sm:w-[205px] shrink-0 flex-col justify-between gap-5">
                     <div>
                       <div className="flex items-start justify-between gap-2">
-                        <h2 className="text-[28px] font-semibold text-tend-text leading-tight">
+                        <Link
+                          href={`/vault/${vault.address}`}
+                          className="text-[28px] font-semibold text-tend-text leading-tight hover:text-tend-accent transition"
+                        >
                           {vault.name}
-                        </h2>
+                        </Link>
                       </div>
                       <p className="mt-1 text-[13px] text-tend-muted">
                         Created by{" "}

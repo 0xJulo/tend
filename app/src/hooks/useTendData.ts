@@ -406,6 +406,25 @@ export function useVaultSignatures(vaultAddressStr: string | undefined) {
   });
 }
 
+/** Fetches the most recent confirmed Devnet signatures touching the Tend program globally (1 fast RPC call). */
+export function useProgramSignatures() {
+  const client = useClient<AppClient>();
+  return useQuery<VaultChainSignature[]>({
+    queryKey: ["tend", "program-signatures"],
+    queryFn: async () => {
+      const sigs = await client.rpc
+        .getSignaturesForAddress(TEND_PROGRAM_ADDRESS, { limit: 10 })
+        .send();
+      return sigs.map((s) => ({
+        signature: String(s.signature),
+        blockTimeSec: s.blockTime !== null ? Number(s.blockTime) : null,
+        failed: s.err !== null,
+      }));
+    },
+    staleTime: 30_000,
+  });
+}
+
 /** Fetches all on-chain `ApprovedAsset` + `MockPrice` accounts from Devnet (active + inactive). */
 export function useApprovedAssets(onlyActive = true) {
   const client = useClient<AppClient>();
