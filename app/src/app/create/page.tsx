@@ -9,6 +9,7 @@ import { TendCard, TendPanel } from "@/components/ui/TendCard";
 import { PillButton } from "@/components/ui/PillButton";
 import { Chip } from "@/components/ui/Chip";
 import {
+  AllocationBar,
   TEND_ASSET_COLORS,
   TEND_ASSET_HEX,
 } from "@/components/ui/AllocationBar";

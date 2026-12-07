@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useClient } from "@solana/react";
@@ -30,7 +30,21 @@ function formatRelativeTime(unixSec: number, nowSec: number): string {
   return days === 1 ? "1 day ago" : `${days} days ago`;
 }
 
-export default function RebalanceVaultPage() {
+function RebalanceVaultSkeleton() {
+  return (
+    <div className="w-full max-w-[1440px] mx-auto px-6 lg:px-10 pt-6 pb-16">
+      <div className="grid grid-cols-1 lg:grid-cols-[1fr_420px] gap-6 animate-pulse">
+        <TendCard className="h-[640px] p-6" />
+        <div className="flex flex-col gap-4">
+          <TendCard className="h-[340px] p-6" />
+          <TendCard className="h-[260px] p-6" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function RebalanceVaultContent() {
   const params = useParams<{ address: string }>();
   const vaultAddress = params?.address;
 
@@ -68,17 +82,7 @@ export default function RebalanceVaultPage() {
   }, [vault, initializedFor]);
 
   if (isLoading) {
-    return (
-      <div className="w-full max-w-[1440px] mx-auto px-6 lg:px-10 pt-6 pb-16">
-        <div className="grid grid-cols-1 lg:grid-cols-[1fr_420px] gap-6 animate-pulse">
-          <TendCard className="h-[640px] p-6" />
-          <div className="flex flex-col gap-4">
-            <TendCard className="h-[340px] p-6" />
-            <TendCard className="h-[260px] p-6" />
-          </div>
-        </div>
-      </div>
-    );
+    return <RebalanceVaultSkeleton />;
   }
 
   if (isError || !vault) {
@@ -553,5 +557,13 @@ export default function RebalanceVaultPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function RebalanceVaultPage() {
+  return (
+    <Suspense fallback={<RebalanceVaultSkeleton />}>
+      <RebalanceVaultContent />
+    </Suspense>
   );
 }

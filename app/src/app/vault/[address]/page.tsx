@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useClient } from "@solana/react";
@@ -51,7 +51,18 @@ function formatRelativeTime(unixSec: number, nowSec: number): string {
   return days === 1 ? "1 day ago" : `${days} days ago`;
 }
 
-export default function VaultDetailPage() {
+function VaultDetailSkeleton() {
+  return (
+    <div className="w-full max-w-[1440px] mx-auto px-6 lg:px-10 pt-6 pb-16">
+      <div className="grid grid-cols-1 lg:grid-cols-[1fr_420px] gap-6 animate-pulse">
+        <TendCard className="h-[720px] p-6" />
+        <TendCard className="h-[520px] p-6" />
+      </div>
+    </div>
+  );
+}
+
+function VaultDetailContent() {
   const params = useParams<{ address: string }>();
   const vaultAddress = params?.address;
 
@@ -93,14 +104,7 @@ export default function VaultDetailPage() {
   }, []);
 
   if (isLoading) {
-    return (
-      <div className="w-full max-w-[1440px] mx-auto px-6 lg:px-10 pt-6 pb-16">
-        <div className="grid grid-cols-1 lg:grid-cols-[1fr_420px] gap-6 animate-pulse">
-          <TendCard className="h-[720px] p-6" />
-          <TendCard className="h-[520px] p-6" />
-        </div>
-      </div>
-    );
+    return <VaultDetailSkeleton />;
   }
 
   if (isError || !vault) {
@@ -868,5 +872,13 @@ export default function VaultDetailPage() {
         </TendCard>
       </div>
     </div>
+  );
+}
+
+export default function VaultDetailPage() {
+  return (
+    <Suspense fallback={<VaultDetailSkeleton />}>
+      <VaultDetailContent />
+    </Suspense>
   );
 }
