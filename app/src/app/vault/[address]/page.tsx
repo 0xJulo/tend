@@ -161,22 +161,19 @@ export default function VaultDetailPage() {
     usdcBalance !== undefined && amountBase > usdcBalance.base;
   const canDeposit =
     Boolean(connected) &&
-    !vault.hasRemovedAsset &&
     amountBase > 0n &&
     !insufficientBalance &&
     !deposit.isPending;
 
   const depositButtonLabel = !connected
     ? "Connect wallet to deposit"
-    : vault.hasRemovedAsset
-      ? "Vault has removed asset"
-      : deposit.isPending
-        ? "Confirming deposit…"
-        : amountBase <= 0n
-          ? "Enter a Test USDC amount"
-          : insufficientBalance
-            ? "Insufficient Test USDC balance"
-            : `Deposit ${amountInput} Test USDC`;
+    : deposit.isPending
+      ? "Confirming deposit…"
+      : amountBase <= 0n
+        ? "Enter a Test USDC amount"
+        : insufficientBalance
+          ? "Insufficient Test USDC balance"
+          : `Deposit ${amountInput} Test USDC`;
 
   function handleAmountChange(next: string) {
     setAmountInput(next);

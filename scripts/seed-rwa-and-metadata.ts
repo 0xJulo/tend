@@ -30,31 +30,31 @@ const METAPLEX_TOKEN_METADATA_PROGRAM_ID = new PublicKey(
 
 const EXISTING_METADATA_SPECS = [
   {
-    key: "usdc",
+    mintAddress: "usdc",
     symbol: "tendUSDC",
     name: "Tend USDC",
     category: "Cash",
   },
   {
-    key: "3AsLt1zz2Z84amibg4kVLYh4ahWbfoePYUyEU2y9PH11",
+    mintAddress: "3AsLt1zz2Z84amibg4kVLYh4ahWbfoePYUyEU2y9PH11",
     symbol: "tendSOL",
     name: "Tend Solana",
     category: "Crypto",
   },
   {
-    key: "AeJmys5ZRkkpeYvWiq1kv2HU5Hi9vNNrN9mRqzJzXNGu",
+    mintAddress: "AeJmys5ZRkkpeYvWiq1kv2HU5Hi9vNNrN9mRqzJzXNGu",
     symbol: "tendJUP",
     name: "Tend Jupiter",
     category: "Crypto",
   },
   {
-    key: "8VoS7K9JMUPbrTpCRSWvZH3TPteXsvc6ShLBPHaJQuth",
+    mintAddress: "8VoS7K9JMUPbrTpCRSWvZH3TPteXsvc6ShLBPHaJQuth",
     symbol: "tendWIF",
     name: "Tend dogwifhat",
     category: "Crypto",
   },
   {
-    key: "9ZZApbtBVaus5yq9P3CZcNqHdgwVGdnywmumWhb7p1um",
+    mintAddress: "9ZZApbtBVaus5yq9P3CZcNqHdgwVGdnywmumWhb7p1um",
     symbol: "tendPYTH",
     name: "Tend Pyth",
     category: "Crypto",
@@ -214,7 +214,9 @@ async function main() {
   );
 
   for (const asset of cfg.assets) {
-    const spec = EXISTING_METADATA_SPECS.find((s) => s.key === asset.mint);
+    const spec = EXISTING_METADATA_SPECS.find(
+      (s) => s.mintAddress === asset.mint,
+    );
     if (spec) {
       asset.symbol = spec.symbol;
       asset.name = spec.name;

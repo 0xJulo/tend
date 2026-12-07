@@ -160,22 +160,19 @@ export default function DiscoverPage() {
   const canDeposit =
     Boolean(connected) &&
     Boolean(investVault) &&
-    !investVault?.hasRemovedAsset &&
     amountBase > 0n &&
     !insufficientBalance &&
     !deposit.isPending;
 
   const modalDepositLabel = !connected
     ? "Connect wallet to deposit"
-    : investVault?.hasRemovedAsset
-      ? "Vault has removed asset"
-      : deposit.isPending
-        ? "Confirming deposit…"
-        : amountBase <= 0n
-          ? "Enter a Test USDC amount"
-          : insufficientBalance
-            ? "Insufficient Test USDC balance"
-            : `Deposit ${amountInput} Test USDC`;
+    : deposit.isPending
+      ? "Confirming deposit…"
+      : amountBase <= 0n
+        ? "Enter a Test USDC amount"
+        : insufficientBalance
+          ? "Insufficient Test USDC balance"
+          : `Deposit ${amountInput} Test USDC`;
 
   function closeInvestModal() {
     if (deposit.isPending) return;

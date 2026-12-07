@@ -1,0 +1,13 @@
+# Extend Gitleaks' built-in secret rules while allowlisting public Solana Devnet
+# token mint addresses that triggered a false positive in earlier commit history.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Public Solana Devnet SPL token mint addresses (not secrets)"
+regexes = [
+  '''3AsLt1zz2Z84amibg4kVLYh4ahWbfoePYUyEU2y9PH11''',
+  '''AeJmys5ZRkkpeYvWiq1kv2HU5Hi9vNNrN9mRqzJzXNGu''',
+  '''8VoS7K9JMUPbrTpCRSWvZH3TPteXsvc6ShLBPHaJQuth''',
+  '''9ZZApbtBVaus5yq9P3CZcNqHdgwVGdnywmumWhb7p1um''',
+]

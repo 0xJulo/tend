@@ -132,7 +132,6 @@ export default function RebalanceVaultPage() {
     cooldownReady &&
     weightsValid &&
     weightsChanged &&
-    !vault.hasRemovedAsset &&
     !rebalance.isPending;
 
   const swaps = vault.assets.map((asset, i) => {
@@ -178,17 +177,15 @@ export default function RebalanceVaultPage() {
     ? "Connect creator wallet to rebalance"
     : !isCreator
       ? `Creator only (${shortenAddress(vault.authority)})`
-      : vault.hasRemovedAsset
-        ? "Vault contains removed asset"
-        : !cooldownReady
-          ? `Cooldown active (${formatDurationShort(cooldownRemaining) || `${cooldownRemaining}s`} left)`
-          : !weightsValid
-            ? "Weights must be > 0% and total 100%"
-            : !weightsChanged
-              ? "Adjust weights to rebalance"
-              : rebalance.isPending
-                ? "Confirming rebalance…"
-                : `Confirm rebalance (${newWeights.join(" / ")})`;
+      : !cooldownReady
+        ? `Cooldown active (${formatDurationShort(cooldownRemaining) || `${cooldownRemaining}s`} left)`
+        : !weightsValid
+          ? "Weights must be > 0% and total 100%"
+          : !weightsChanged
+            ? "Adjust weights to rebalance"
+            : rebalance.isPending
+              ? "Confirming rebalance…"
+              : `Confirm rebalance (${newWeights.join(" / ")})`;
 
   return (
     <div className="w-full px-6 lg:px-10 pt-3 pb-16">
