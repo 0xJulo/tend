@@ -94,7 +94,7 @@ export default function VaultDetailPage() {
 
   if (isLoading) {
     return (
-      <div className="w-full px-6 lg:px-10 pt-6 pb-16">
+      <div className="w-full max-w-[1440px] mx-auto px-6 lg:px-10 pt-6 pb-16">
         <div className="grid grid-cols-1 lg:grid-cols-[1fr_420px] gap-6 animate-pulse">
           <TendCard className="h-[720px] p-6" />
           <TendCard className="h-[520px] p-6" />
@@ -105,7 +105,7 @@ export default function VaultDetailPage() {
 
   if (isError || !vault) {
     return (
-      <div className="w-full px-6 lg:px-10 pt-8 pb-16">
+      <div className="w-full max-w-[1440px] mx-auto px-6 lg:px-10 pt-8 pb-16">
         <TendCard className="p-8 flex flex-col items-start gap-3">
           <p className="text-[20px] font-semibold text-tend-warn">
             Could not load vault on Devnet
@@ -197,13 +197,39 @@ export default function VaultDetailPage() {
     setTimeout(() => setCopiedShare(false), 2000);
   }
 
-  const isPositive = vault.returnPct >= 0;
-  const deltaPerShare = vault.sharePrice - 1.0;
+  const displayReturnPct =
+    Math.abs(vault.returnPct) < 0.005 ? 0 : vault.returnPct;
+  const rawDelta = vault.sharePrice - 1.0;
+  const deltaPerShare = Math.abs(rawDelta) < 0.0005 ? 0 : rawDelta;
+  const isPositive = displayReturnPct >= 0;
 
-  // Merge rich app activity items with live Devnet signatures touching this vault PDA
-  const loggedSigs = new Set(
-    vault.activity.map((a) => a.txSignature).filter(Boolean),
+  // Merge rich app activity items (incl. legacy lastAlert if not yet in activity[])
+  // with live Devnet signatures touching this vault PDA
+  const loggedSigs = new Set<string>(
+    vault.activity
+      .map((a) => a.txSignature)
+      .filter((sig): sig is string => Boolean(sig)),
   );
+  const alertItem =
+    vault.lastAlert &&
+    (!vault.lastAlert.txSignature ||
+      !loggedSigs.has(vault.lastAlert.txSignature))
+      ? [
+          {
+            key:
+              vault.lastAlert.txSignature ??
+              `alert-${vault.lastAlert.timestampSec}`,
+            tone: "warn" as const,
+            label: vault.lastAlert.message,
+            timestampSec: vault.lastAlert.timestampSec,
+            txSignature: vault.lastAlert.txSignature,
+          },
+        ]
+      : [];
+  if (vault.lastAlert?.txSignature) {
+    loggedSigs.add(vault.lastAlert.txSignature);
+  }
+
   const feedItems: Array<{
     key: string;
     tone: "accent" | "warn" | "neutral";
@@ -211,6 +237,7 @@ export default function VaultDetailPage() {
     timestampSec: number | null;
     txSignature?: string;
   }> = [
+    ...alertItem,
     ...vault.activity.map((item, idx) => ({
       key: item.txSignature ?? `act-${idx}-${item.timestampSec}`,
       tone: (item.type === "rebalance"
@@ -238,7 +265,7 @@ export default function VaultDetailPage() {
     .slice(0, 10);
 
   return (
-    <div className="w-full px-6 lg:px-10 pt-3 pb-16">
+    <div className="w-full max-w-[1440px] mx-auto px-6 lg:px-10 pt-3 pb-16">
       {/* Breadcrumb bar */}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-[13px] text-tend-muted">
         <Link
@@ -340,32 +367,15 @@ export default function VaultDetailPage() {
               </div>
             </div>
 
-            {/* Clean inline vault thesis (no extra box!) */}
-            <p className="text-[14px] text-tend-text/80 leading-relaxed max-w-3xl">
-              {vault.thesis ??
-                `Creator 4 basket weighted across ${vault.assets.map((a) => `${a.symbol} (${a.weightPct}%)`).join(", ")}.`}
-            </p>
+            {/* Clean inline vault thesis with subtle label matching "Created by" */}
+            <div className="mt-1 flex flex-col gap-1">
+              <span className="text-[13px] text-tend-muted">Thesis</span>
+              <p className="text-[14px] text-tend-text/90 leading-relaxed max-w-3xl">
+                {vault.thesis ??
+                  `Creator 4 basket weighted across ${vault.assets.map((a) => `${a.symbol} (${a.weightPct}%)`).join(", ")}.`}
+              </p>
+            </div>
           </div>
-
-          {/* Creator Rebalance Holder Alert Banner */}
-          {vault.lastAlert && (
-            <TendPanel className="px-4 py-3 border-tend-accent/40 bg-tend-accent/5 flex flex-wrap items-center justify-between gap-2 text-[13px]">
-              <div className="flex items-center gap-2.5">
-                <span className="h-2 w-2 shrink-0 rounded-full bg-tend-accent" />
-                <span className="text-tend-text">{vault.lastAlert.message}</span>
-              </div>
-              {vault.lastAlert.txSignature && (
-                <a
-                  href={`https://explorer.solana.com/tx/${vault.lastAlert.txSignature}?cluster=devnet`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-[12px] font-medium text-tend-accent hover:underline underline-offset-2 shrink-0"
-                >
-                  View tx ↗
-                </a>
-              )}
-            </TendPanel>
-          )}
 
           {/* Inset Performance Chart Panel */}
           <TendPanel className="p-5 flex flex-col gap-4">
@@ -388,7 +398,7 @@ export default function VaultDetailPage() {
                   >
                     {isPositive ? "↗ +" : "↘ "}
                     {deltaPerShare.toFixed(3)} ({isPositive ? "+" : ""}
-                    {vault.returnPct.toFixed(2)}%)
+                    {displayReturnPct.toFixed(2)}%)
                   </span>{" "}
                   <span className="text-tend-muted">since launch</span>
                 </p>
@@ -673,7 +683,7 @@ export default function VaultDetailPage() {
         </TendCard>
 
         {/* RIGHT COLUMN: Single focused sticky Invest / Redeem card */}
-        <TendCard className="p-6 flex flex-col gap-5 lg:sticky lg:top-[104px]">
+        <TendCard className="p-5 flex flex-col gap-7 lg:sticky lg:top-[104px]">
           <SegmentedTabs
             options={[
               { value: "invest", label: "Invest" },
@@ -685,7 +695,7 @@ export default function VaultDetailPage() {
 
           {mode === "invest" ? (
             <>
-              <div className="flex flex-col gap-2.5">
+              <div className="flex flex-col gap-3">
                 <div className="flex items-center justify-between text-[13px] text-tend-muted">
                   <span>How much?</span>
                   <span className="tabular-nums">
@@ -695,7 +705,7 @@ export default function VaultDetailPage() {
                       : "—"}
                   </span>
                 </div>
-                <TendPanel className="flex items-center justify-between px-4 py-3">
+                <TendPanel className="flex items-center justify-between px-4 py-3.5">
                   <input
                     type="number"
                     min="0"
@@ -710,7 +720,7 @@ export default function VaultDetailPage() {
                     Test USDC
                   </span>
                 </TendPanel>
-                <div className="grid grid-cols-5 gap-1.5">
+                <div className="grid grid-cols-5 gap-2 pt-0.5">
                   {QUICK_AMOUNTS.map((amt) => {
                     const active = Number(amountInput) === amt;
                     return (
@@ -746,7 +756,7 @@ export default function VaultDetailPage() {
               </div>
 
               {/* Live 2x2 Net Split Breakdown */}
-              <div className="flex flex-col gap-2">
+              <div className="flex flex-col gap-2.5">
                 <div className="flex items-center justify-between text-[13px] text-tend-muted">
                   <span className="tabular-nums">
                     Net {fromBaseUnits(netDeposit).toFixed(2)} USDC splits into
@@ -757,27 +767,27 @@ export default function VaultDetailPage() {
                   {vault.assets.map((asset, idx) => (
                     <div
                       key={asset.mint}
-                      className="flex items-center justify-between px-3.5 py-2.5 text-[13px]"
+                      className="flex items-center justify-between gap-2 px-3.5 py-3 text-[13px]"
                     >
-                      <span className="inline-flex items-center gap-1.5 font-medium text-tend-text">
+                      <span className="inline-flex items-center gap-1.5 font-medium text-tend-text min-w-0">
                         <span
-                          className={`h-2 w-2 rounded-full ${TEND_ASSET_COLORS[idx]}`}
+                          className={`h-2 w-2 shrink-0 rounded-full ${TEND_ASSET_COLORS[idx]}`}
                         />
-                        {asset.symbol}
+                        <span className="truncate">{asset.symbol}</span>
                       </span>
-                      <span className="text-tend-muted tabular-nums">
+                      <span className="text-tend-muted tabular-nums shrink-0">
+                        $
                         {(
                           (fromBaseUnits(netDeposit) * asset.weightBps) /
                           10_000
-                        ).toFixed(2)}{" "}
-                        USDC
+                        ).toFixed(2)}
                       </span>
                     </div>
                   ))}
                 </TendPanel>
               </div>
 
-              <div className="flex flex-col gap-2">
+              <div className="flex flex-col gap-1.5">
                 <KeyValueRow
                   label={`Deposit fee (${(depositFeeBps / 100).toFixed(2)}%)`}
                   value={`${fromBaseUnits(depositFee).toFixed(2)} USDC`}
@@ -803,7 +813,7 @@ export default function VaultDetailPage() {
                 />
               </div>
 
-              <div className="flex flex-col items-center gap-2.5">
+              <div className="flex flex-col items-center gap-3 pt-1">
                 <PillButton
                   variant="primary"
                   size="md"

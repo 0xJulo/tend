@@ -196,8 +196,72 @@ export default function DiscoverPage() {
   }
 
   return (
-    <div className="w-full px-6 lg:px-10 pt-5 pb-16">
-      {/* Theme filter pills (left) + Sort pills & Refresh (right) */}
+    <div className="w-full">
+      {/* Full-width subtle purple intro band blended seamlessly with navbar */}
+      <section className="w-full bg-[#211B24] border-b border-white/[0.06]">
+        <div className="w-full max-w-[1440px] mx-auto px-6 lg:px-10 pt-7 pb-12">
+          <div>
+            <h1 className="text-[26px] sm:text-[30px] font-semibold tracking-tight text-tend-text leading-tight">
+              Invest in creator-built 4-asset portfolios.
+            </h1>
+            <p className="mt-1.5 text-[14px] text-tend-muted max-w-2xl leading-relaxed">
+              Back crypto, stock, and RWA baskets managed on Solana — or launch
+              and remix your own.
+            </p>
+          </div>
+
+          <div className="mt-5 rounded-[12px] bg-tend-card/75 border border-white/[0.08] grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-white/[0.08]">
+            <div className="px-5 py-4">
+              <div className="flex items-center gap-2">
+                <span className="text-[12px] font-semibold text-tend-accent tabular-nums">
+                  01
+                </span>
+                <h2 className="text-[16px] font-semibold text-tend-text">
+                  Creator 4 baskets
+                </h2>
+              </div>
+              <p className="mt-1.5 text-[13px] text-tend-muted leading-[1.4]">
+                Four approved crypto, stock, or commodity assets weighted and
+                rebalanced by a creator.
+              </p>
+            </div>
+
+            <div className="px-5 py-4">
+              <div className="flex items-center gap-2">
+                <span className="text-[12px] font-semibold text-tend-accent tabular-nums">
+                  02
+                </span>
+                <h2 className="text-[16px] font-semibold text-tend-text">
+                  One-click deposit &amp; exit
+                </h2>
+              </div>
+              <p className="mt-1.5 text-[13px] text-tend-muted leading-[1.4]">
+                Deposit USDC to split across all 4 assets automatically. Redeem
+                in cash or the 4 tokens anytime.
+              </p>
+            </div>
+
+            <div className="px-5 py-4">
+              <div className="flex items-center gap-2">
+                <span className="text-[12px] font-semibold text-tend-accent tabular-nums">
+                  03
+                </span>
+                <h2 className="text-[16px] font-semibold text-tend-text">
+                  High-Water Mark fees
+                </h2>
+              </div>
+              <p className="mt-1.5 text-[13px] text-tend-muted leading-[1.4]">
+                Pay a 10% performance fee only on new profits above your
+                personal peak, settled every Thursday.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Main constrained Discover content */}
+      <div className="w-full max-w-[1440px] mx-auto px-6 lg:px-10 pt-10 pb-16">
+        {/* Theme filter pills (left) + Sort pills & Refresh (right) */}
       <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           {(
@@ -362,10 +426,10 @@ export default function DiscoverPage() {
       {!isLoading && sortedVaults.length > 0 && (
         <div className="flex flex-col gap-2.5">
           {/* Column headers (desktop) */}
-          <div className="hidden lg:grid lg:grid-cols-[220px_1fr_160px_104px_88px_104px_92px] items-center gap-6 px-5 pb-1 font-ui text-[11px] uppercase tracking-wider text-tend-axis">
+          <div className="hidden lg:grid lg:grid-cols-[190px_1fr_120px_100px_76px_86px_84px] items-center gap-4 xl:gap-5 px-5 pb-1 font-ui text-[11px] uppercase tracking-wider text-tend-axis">
             <span>Vault</span>
             <span>Assets</span>
-            <div className="mx-auto w-[112px]">Trend</div>
+            <div className="mx-auto w-[100px]">Trend</div>
             <span className="text-right">Share price</span>
             <span className="text-right">Return</span>
             <span className="text-right">TVL</span>
@@ -388,7 +452,7 @@ export default function DiscoverPage() {
                     router.push(`/vault/${vault.address}`);
                   }
                 }}
-                className="!rounded-[12px] px-5 py-2.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[220px_1fr_160px_104px_88px_104px_92px] items-center gap-3 lg:gap-6 hover:border-tend-accent/45 hover:bg-[#21252C] transition cursor-pointer"
+                className="!rounded-[12px] px-5 py-2.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[190px_1fr_120px_100px_76px_86px_84px] items-center gap-3 lg:gap-4 xl:gap-5 hover:border-tend-accent/45 hover:bg-[#21252C] transition cursor-pointer"
               >
                 {/* Vault name + creator */}
                 <div className="min-w-0 py-1">
@@ -412,11 +476,11 @@ export default function DiscoverPage() {
                 </div>
 
                 {/* Full-width, full-height 4-slot rounded pill asset strip */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 w-full self-stretch">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 w-full self-stretch">
                   {vault.assets.map((asset) => (
                     <span
                       key={asset.mint}
-                      className="flex h-full items-center justify-between gap-2 rounded-full bg-tend-panel border border-tend-border/75 px-4 py-3 text-[13px] leading-none min-w-0"
+                      className="flex h-full items-center justify-between gap-1.5 rounded-full bg-tend-panel border border-tend-border/75 px-3 py-2.5 text-[12px] leading-none min-w-0"
                     >
                       <span className="font-semibold text-tend-text truncate">
                         {asset.symbol}
@@ -430,7 +494,7 @@ export default function DiscoverPage() {
 
                 {/* Bare mini trend line centered between Assets & Share price, flush with TREND header */}
                 <div className="flex items-center lg:justify-center">
-                  <div className="w-[112px]">
+                  <div className="w-[100px]">
                     <MiniSparkline
                       points={vault.chartPoints}
                       strokeColor={isPositive ? "#A6F26B" : "#F2C25B"}
@@ -485,6 +549,7 @@ export default function DiscoverPage() {
           })}
         </div>
       )}
+      </div>
 
       {/* Quick-Invest Modal with live Config fee + BigInt share preview */}
       {investVault && (

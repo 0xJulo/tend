@@ -54,79 +54,83 @@ export function SparklineChart({
   return (
     <div className="flex w-full gap-3">
       <div className="flex-1 min-w-0 flex flex-col gap-2">
-        <svg
-          viewBox={`0 0 ${viewW} ${viewH}`}
-          preserveAspectRatio="none"
-          className="w-full overflow-visible"
-          style={{ height }}
-          role="img"
-          aria-label="Share price performance chart"
-        >
-          {/* Horizontal grid lines */}
-          {yTicks.map((t, idx) => (
-            <line
-              key={idx}
-              x1={0}
-              x2={viewW}
-              y1={t.y}
-              y2={t.y}
-              stroke="#3A3C42"
-              strokeWidth={1}
-              strokeDasharray="2 5"
-              opacity={0.65}
-            />
-          ))}
-
-          {/* Rebalance vertical dashed markers */}
-          {rebalanceIndices.map((idx) => {
-            const pt = coords[idx];
-            if (!pt) return null;
-            return (
+        <div className="relative w-full" style={{ height }}>
+          <svg
+            viewBox={`0 0 ${viewW} ${viewH}`}
+            preserveAspectRatio="none"
+            className="w-full h-full overflow-visible"
+            role="img"
+            aria-label="Share price performance chart"
+          >
+            {/* Horizontal grid lines */}
+            {yTicks.map((t, idx) => (
               <line
-                key={`rl-${idx}`}
-                x1={pt.x}
-                x2={pt.x}
-                y1={0}
-                y2={viewH}
-                stroke="#8F8F8F"
+                key={idx}
+                x1={0}
+                x2={viewW}
+                y1={t.y}
+                y2={t.y}
+                stroke="#3A3C42"
                 strokeWidth={1}
-                strokeDasharray="3 4"
-                opacity={0.45}
+                strokeDasharray="2 5"
+                opacity={0.65}
+                vectorEffect="non-scaling-stroke"
               />
-            );
-          })}
+            ))}
 
-          {/* Subtle area fill */}
-          <path d={areaPath} fill={strokeColor} opacity={0.08} />
+            {/* Rebalance vertical dashed markers */}
+            {rebalanceIndices.map((idx) => {
+              const pt = coords[idx];
+              if (!pt) return null;
+              return (
+                <line
+                  key={`rl-${idx}`}
+                  x1={pt.x}
+                  x2={pt.x}
+                  y1={0}
+                  y2={viewH}
+                  stroke="#8F8F8F"
+                  strokeWidth={1}
+                  strokeDasharray="3 4"
+                  opacity={0.45}
+                  vectorEffect="non-scaling-stroke"
+                />
+              );
+            })}
 
-          {/* Share price curve */}
-          <path
-            d={linePath}
-            fill="none"
-            stroke={strokeColor}
-            strokeWidth={2.25}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            vectorEffect="non-scaling-stroke"
-          />
+            {/* Subtle area fill */}
+            <path d={areaPath} fill={strokeColor} opacity={0.08} />
 
-          {/* Rebalance hollow circles */}
+            {/* Share price curve */}
+            <path
+              d={linePath}
+              fill="none"
+              stroke={strokeColor}
+              strokeWidth={2.25}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              vectorEffect="non-scaling-stroke"
+            />
+          </svg>
+
+          {/* Perfectly round HTML rebalance marker dots (never distorted by SVG aspect ratio) */}
           {rebalanceIndices.map((idx) => {
             const pt = coords[idx];
             if (!pt) return null;
             return (
-              <circle
+              <span
                 key={`rc-${idx}`}
-                cx={pt.x}
-                cy={pt.y}
-                r={4.5}
-                fill="#252930"
-                stroke={strokeColor}
-                strokeWidth={2}
+                aria-hidden="true"
+                className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 h-2.5 w-2.5 rounded-full bg-tend-panel border-2"
+                style={{
+                  left: `${(pt.x / viewW) * 100}%`,
+                  top: `${(pt.y / viewH) * 100}%`,
+                  borderColor: strokeColor,
+                }}
               />
             );
           })}
-        </svg>
+        </div>
 
         {/* X-axis labels */}
         <div className="flex items-center justify-between font-ui text-[11px] text-tend-axis tabular-nums">

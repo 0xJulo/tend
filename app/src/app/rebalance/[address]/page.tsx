@@ -69,7 +69,7 @@ export default function RebalanceVaultPage() {
 
   if (isLoading) {
     return (
-      <div className="w-full px-6 lg:px-10 pt-6 pb-16">
+      <div className="w-full max-w-[1440px] mx-auto px-6 lg:px-10 pt-6 pb-16">
         <div className="grid grid-cols-1 lg:grid-cols-[1fr_520px] gap-5 animate-pulse">
           <TendCard className="h-[640px] p-6" />
           <div className="flex flex-col gap-4">
@@ -83,7 +83,7 @@ export default function RebalanceVaultPage() {
 
   if (isError || !vault) {
     return (
-      <div className="w-full px-6 lg:px-10 pt-8 pb-16">
+      <div className="w-full max-w-[1440px] mx-auto px-6 lg:px-10 pt-8 pb-16">
         <TendCard className="p-8 flex flex-col items-start gap-3">
           <p className="text-[20px] font-semibold text-tend-warn">
             Could not load vault on Devnet
@@ -188,7 +188,7 @@ export default function RebalanceVaultPage() {
               : `Confirm rebalance (${newWeights.join(" / ")})`;
 
   return (
-    <div className="w-full px-6 lg:px-10 pt-3 pb-16">
+    <div className="w-full max-w-[1440px] mx-auto px-6 lg:px-10 pt-3 pb-16">
       {/* Breadcrumb bar */}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-[13px] text-tend-muted">
         <div className="flex items-center gap-3">

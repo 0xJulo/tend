@@ -186,13 +186,15 @@ function NavLinksList({ pathname }: { pathname: string | null }) {
 
 function NavbarFrame({ pathname }: { pathname: string | null }) {
   const client = useClient<AppClient>();
+  const isDiscover = pathname === "/";
 
   return (
     <header
       className="sticky top-0 z-40 w-full backdrop-blur-md"
       style={{
-        background:
-          "linear-gradient(180deg, rgba(83, 49, 74, 0.30) 0%, rgba(19, 21, 25, 0.88) 100%)",
+        background: isDiscover
+          ? "#211B24"
+          : "linear-gradient(180deg, rgba(83, 49, 74, 0.30) 0%, rgba(19, 21, 25, 0.88) 100%)",
       }}
     >
       <div className="flex md:grid md:grid-cols-[1fr_auto_1fr] h-[84px] w-full items-center justify-between px-6 lg:px-10">

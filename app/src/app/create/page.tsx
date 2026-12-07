@@ -226,7 +226,7 @@ export default function CreateVaultPage() {
       : "Launch Creator 4 vault";
 
   return (
-    <div className="w-full px-6 lg:px-10 pt-3 pb-16">
+    <div className="w-full max-w-[1440px] mx-auto px-6 lg:px-10 pt-3 pb-16">
       {/* Breadcrumb bar */}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-[13px] text-tend-muted">
         <Link
