@@ -1,8 +1,11 @@
 # Tend
 
-**Tokenized social vaults on Solana.**
+**Social investing on Solana — creator-built 4-asset crypto & RWA vaults with Token-2022 shares and High-Water Mark performance fees.**  
+Built as a **Solana Turbine** capstone project.
 
-Tend lets creators launch public **Creator 4** tokenized vaults holding 4 approved SPL tokens at custom basis-point weights (`10,000` bps). Investors deposit USDC and receive **Token-2022** vault shares (`NonTransferable` + `PermanentDelegate`), withdraw anytime as USDC or the 4 underlying tokens, and pay performance fees strictly on profits above their personal high-water mark — settled either on redemption or via permissionless **Thursday 00:00 UTC Payday** cranks.
+**Live Devnet App:** [https://tend-turbine.vercel.app/](https://tend-turbine.vercel.app/)
+
+Tend lets creators launch public **Creator 4** tokenized vaults holding 4 approved Crypto, Stock, ETF, Commodity, or Treasury tokens at custom basis-point weights (`10,000` bps). Investors deposit `tendUSDC` and receive **Token-2022** vault shares (`NonTransferable` + `PermanentDelegate`), withdraw anytime as cash or the 4 underlying tokens, and pay performance fees strictly on profits above their personal high-water mark — settled either on redemption or via permissionless **Thursday 00:00 UTC Payday** cranks.
 
 > **Devnet Capstone Project** — Uses on-chain `MockPrice` feeds and a funded `Reserve` PDA on Solana Devnet in place of mainnet Pyth oracles and Jupiter swaps.
 
@@ -12,14 +15,36 @@ Tend lets creators launch public **Creator 4** tokenized vaults holding 4 approv
 
 | Component | Address |
 | --- | --- |
+| **Web App** | [https://tend-turbine.vercel.app/](https://tend-turbine.vercel.app/) |
 | **Program ID** | [`7NW4YgCrjiG15JzKg27jp4JgVL5WpAatTzZ9QTqFp5r7`](https://explorer.solana.com/address/7NW4YgCrjiG15JzKg27jp4JgVL5WpAatTzZ9QTqFp5r7?cluster=devnet) |
 | **Config PDA** | [`J7zdxbRWW4Y7avdYxKDT5ECef9jXMzrpZxJtnnCYCfsT`](https://explorer.solana.com/address/J7zdxbRWW4Y7avdYxKDT5ECef9jXMzrpZxJtnnCYCfsT?cluster=devnet) |
 | **Reserve PDA** | [`3f61WVfSWdV2REgXdym2HEQ5ELA8yBZAAHjh7JbnFf25`](https://explorer.solana.com/address/3f61WVfSWdV2REgXdym2HEQ5ELA8yBZAAHjh7JbnFf25?cluster=devnet) |
-| **Test USDC Mint** | [`HQDXZHAQixTQcr2mkyRsA5Z1rqThQMeKJam9EqW66PjD`](https://explorer.solana.com/address/HQDXZHAQixTQcr2mkyRsA5Z1rqThQMeKJam9EqW66PjD?cluster=devnet) |
-| **Vault #1 — Solana Core** *(40/30/20/10)* | [`Ds3mQBPGGxQzAdysAUbo33QQbEtr9Emd4HbdVd1oQBAP`](https://explorer.solana.com/address/Ds3mQBPGGxQzAdysAUbo33QQbEtr9Emd4HbdVd1oQBAP?cluster=devnet) |
-| **Vault #2 — Equal Split** *(25/25/25/25)* | [`5WCJvs7A9PtUa45ez8koopFnQUYZsdXz3K2YM5p9Ppn4`](https://explorer.solana.com/address/5WCJvs7A9PtUa45ez8koopFnQUYZsdXz3K2YM5p9Ppn4?cluster=devnet) |
+| **Test USDC Mint (`tendUSDC`)** | [`HQDXZHAQixTQcr2mkyRsA5Z1rqThQMeKJam9EqW66PjD`](https://explorer.solana.com/address/HQDXZHAQixTQcr2mkyRsA5Z1rqThQMeKJam9EqW66PjD?cluster=devnet) |
+| **Vault — Solana Core** *(40/30/20/10)* | [`Ds3mQBPGGxQzAdysAUbo33QQbEtr9Emd4HbdVd1oQBAP`](https://explorer.solana.com/address/Ds3mQBPGGxQzAdysAUbo33QQbEtr9Emd4HbdVd1oQBAP?cluster=devnet) |
+| **Vault — Equal Split** *(25/25/25/25)* | [`5WCJvs7A9PtUa45ez8koopFnQUYZsdXz3K2YM5p9Ppn4`](https://explorer.solana.com/address/5WCJvs7A9PtUa45ez8koopFnQUYZsdXz3K2YM5p9Ppn4?cluster=devnet) |
+| **Vault — All-Weather RWA 4** *(50/25/15/10)* | [`2SM5fiZ1XHgzSRUowBQqeezHU9Apj21LRpimVtaBDvg2`](https://explorer.solana.com/address/2SM5fiZ1XHgzSRUowBQqeezHU9Apj21LRpimVtaBDvg2?cluster=devnet) |
 
-All seeded devnet mints (`tSOL`, `tJUP`, `tWIF`, `tPYTH`), price feeds, and vault addresses are saved in [scripts/devnet-config.json](./scripts/devnet-config.json).
+### Approved Devnet Assets (14 Crypto & RWA Tokens)
+All 15 Devnet tokens (`tendUSDC` + 14 basket assets) carry on-chain Metaplex Token Metadata (`CreateMetadataAccountV3`):
+
+- **Crypto:** `tendSOL`, `tendJUP`, `tendWIF`, `tendPYTH`
+- **Tokenized Stocks:** `tendNVDA`, `tendAAPL`, `tendTSLA`, `tendMSFT`, `tendCOIN`
+- **Tokenized ETFs:** `tendSPY`, `tendQQQ`
+- **Commodities:** `tendGOLD`, `tendSLV`
+- **Treasuries:** `tendTBILL`
+
+---
+
+## Web Application (`app/`)
+
+Built with **Next.js 16 (App Router + Turbopack)**, **React 19**, **Tailwind CSS v4**, **`@solana/kit` v8**, **Wallet Standard** (`@solana/kit-plugin-wallet`), a **Codama**-generated typed program client, and **TanStack Query**.
+
+- **Discover (`/`):** Live Creator 4 vault rows with theme filters (`All`, `Crypto`, `RWA & Stocks`, `Remixes`), sorting (`Featured`, `Top return`, `Highest TVL`), and a quick-invest modal.
+- **Vault Detail (`/vault/[address]`):** Share price chart with rebalance markers, tabbed `Overview`, `Activity`, and `Terms & fees` views, `Remix` & `Share` actions, and a sticky `Invest` / `Redeem` card.
+- **Portfolio (`/portfolio`):** Live 4-KPI header strip, slim position rows tracking personal High-Water Mark & accrued performance fees, aggregated **Your asset exposure** across all held vaults, `Created by you` management tab, and dual-mode redemption (Cash or 4 underlying tokens).
+- **Create Vault (`/create`):** 3-step Creator 4 builder with searchable 14-asset Crypto & RWA picker, `?remix=` pre-fill, target weight sliders, and a sticky Vault Summary & Launch card.
+- **Rebalance (`/rebalance/[address]`):** Creator-gated atomic weight rebalancing with live cooldown timer and planned Reserve swap preview.
+- **Devnet Faucet:** Floating 1-click **`1000 tendUSDC`** callout backed by a rate-limited server route (`POST /api/faucet`).
 
 ---
 
@@ -61,16 +86,16 @@ All seeded devnet mints (`tSOL`, `tJUP`, `tWIF`, `tPYTH`), price feeds, and vaul
 tend/
 ├── programs/tend/          # Anchor 1.2.2 Rust program & LiteSVM + fuzz test suite
 ├── idl/                    # Exported Anchor IDL (tend.json) & TypeScript types (tend.ts)
-├── scripts/                # Devnet seed, Test-USDC faucet, and Thursday Payday keeper scripts
-├── app/                    # Web frontend (Week 2)
-└── .github/workflows/      # Light CI (Rust unit tests, Clippy, Gitleaks secret scan)
+├── app/                    # Next.js 16 + @solana/kit v8 + Codama web application
+└── .github/workflows/      # CI (Rust unit tests, Clippy, Gitleaks secret scan)
 ```
 
 ---
 
-## Building & Testing Locally
+## Building & Running Locally
 
-**Prerequisites:** Rust (`stable`), Solana CLI `3.1+`, Anchor CLI `1.2.2`, Node.js `24+`.
+### Anchor Program
+**Prerequisites:** Rust (`stable`), Solana CLI `3.1+`, Anchor CLI `1.2.2`.
 
 ```bash
 # 1. Build the SBF program
@@ -83,27 +108,30 @@ cargo test
 cargo clippy --lib -- -D warnings -A clippy::chunks_exact_to_as_chunks
 ```
 
----
-
-## Devnet Scripts
+### Web Frontend (`app/`)
+**Prerequisites:** Bun `1.3+` (or Node.js `24+`).
 
 ```bash
-cd scripts
-npm install
+cd app
+bun install
 
-# Seed Test USDC, 4 sample tokens, Config, Reserve liquidity, and 2 sample vaults (idempotent)
-npm run seed
+# Optional: enable the local 1-click Devnet tendUSDC faucet by adding
+# FAUCET_KEYPAIR_PATH=~/.config/solana/id.json (or FAUCET_AUTHORITY_SECRET=[...])
+# to app/.env.local
 
-# Mint Test USDC to any devnet wallet (default: 1,000 Test USDC)
-npm run faucet -- <WALLET_ADDRESS> 1000
+bun run dev
+```
 
-# Run the permissionless Thursday Payday keeper across all active UserPosition accounts
-npm run settle
+To verify the production build locally:
+
+```bash
+cd app
+bunx tsc --noEmit && bun run build
 ```
 
 ---
 
 ## Roadmap
 
-- [x] **Week 1:** Anchor program (11 instructions), 59 unit / LiteSVM / stateful fuzz tests, full red-team security hardening, CI + secret scanning, Solana Devnet deployment, and seed / faucet / keeper scripts.
-- [ ] **Week 2:** Web frontend (`app/`) with Wallet Standard (Phantom / Solflare), live vault browser, Test-USDC faucet button, deposit / redeem / rebalance UI, and Thursday Payday dashboard.
+- [x] **Week 1:** Anchor program (11 instructions), 59 unit / LiteSVM / stateful fuzz tests, full red-team security hardening, CI + secret scanning, and Solana Devnet deployment.
+- [x] **Week 2:** Next.js 16 web application (`app/`) with Wallet Standard (Phantom / Backpack / Solflare), 14 Metaplex-named Crypto & RWA Devnet tokens, live Discover, Vault Detail, Portfolio, Create Vault, Rebalance, 1-click Devnet faucet, and live Vercel deployment at [tend-turbine.vercel.app](https://tend-turbine.vercel.app/).
