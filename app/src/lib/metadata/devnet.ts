@@ -132,6 +132,7 @@ export const SEEDED_TOKENS: Record<string, TokenMeta> = {
 export const SEEDED_VAULT_NAMES: Record<string, string> = {
   Ds3mQBPGGxQzAdysAUbo33QQbEtr9Emd4HbdVd1oQBAP: "Solana Core",
   "5WCJvs7A9PtUa45ez8koopFnQUYZsdXz3K2YM5p9Ppn4": "Equal Split",
+  "2SM5fiZ1XHgzSRUowBQqeezHU9Apj21LRpimVtaBDvg2": "All-Weather RWA 4",
 };
 
 export const SEEDED_VAULT_THESES: Record<string, string> = {
@@ -139,6 +140,8 @@ export const SEEDED_VAULT_THESES: Record<string, string> = {
     "Core Solana ecosystem conviction: anchored by tendSOL (40%) and tendJUP (30%), with high-beta upside from tendWIF (20%) and oracle infrastructure via tendPYTH (10%).",
   "5WCJvs7A9PtUa45ez8koopFnQUYZsdXz3K2YM5p9Ppn4":
     "Balanced 25/25/25/25 equal-weight basket across four Solana ecosystem assets to reduce single-token concentration while capturing broad upside.",
+  "2SM5fiZ1XHgzSRUowBQqeezHU9Apj21LRpimVtaBDvg2":
+    "All-weather cross-asset portfolio combining Solana growth (tendSOL) and AI equities (tendNVDA) with defensive inflation & yield hedges in tokenized gold (tendGOLD) and US Treasuries (tendTBILL).",
 };
 
 export function shortenAddress(addr: string, head = 4, tail = 4): string {
