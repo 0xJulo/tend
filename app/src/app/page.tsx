@@ -2,16 +2,12 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useClient } from "@solana/react";
 import { useConnectedWallet } from "@solana/kit-plugin-wallet/react";
 import { TendCard, TendPanel } from "@/components/ui/TendCard";
 import { PillButton } from "@/components/ui/PillButton";
-import { Chip } from "@/components/ui/Chip";
-import {
-  AllocationBar,
-  TEND_ASSET_COLORS,
-} from "@/components/ui/AllocationBar";
-import { SparklineChart } from "@/components/ui/SparklineChart";
+import { TEND_ASSET_COLORS } from "@/components/ui/AllocationBar";
 import { ModalHeader } from "@/components/ui/ModalHeader";
 import { KeyValueRow } from "@/components/ui/KeyValueRow";
 import { TxBanner } from "@/components/ui/TxBanner";
@@ -32,8 +28,6 @@ import {
 } from "@/lib/solana/math";
 import { getTokenMeta, shortenAddress } from "@/lib/metadata/devnet";
 
-const X_LABELS = ["Launch", "1W", "2W", "3W", "4W", "Now"] as const;
-const RANGES = ["1W", "1M", "All"] as const;
 const QUICK_AMOUNTS = [50, 100, 500, 1000] as const;
 type SortMode = "all" | "return" | "tvl";
 type ThemeFilter = "all" | "crypto" | "rwa" | "remixes";
@@ -50,7 +44,52 @@ function formatTvl(usdc: number): string {
   return `$${usdc.toFixed(2)}`;
 }
 
+/** Bare, unboxed mini trend line for slim single-line vault rows. */
+function MiniSparkline({
+  points,
+  strokeColor,
+}: {
+  points: readonly number[];
+  strokeColor: string;
+}) {
+  if (points.length < 2) return null;
+  const w = 112;
+  const h = 32;
+  const padX = 1;
+  const padY = 3;
+  const min = Math.min(...points);
+  const max = Math.max(...points);
+  const span = max - min || 1;
+  const coords = points
+    .map((v, i) => {
+      const x = padX + (i / (points.length - 1)) * (w - padX * 2);
+      const y = h - padY - ((v - min) / span) * (h - padY * 2);
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    })
+    .join(" ");
+
+  return (
+    <svg
+      width={w}
+      height={h}
+      viewBox={`0 0 ${w} ${h}`}
+      fill="none"
+      aria-hidden="true"
+      className="overflow-visible"
+    >
+      <polyline
+        points={coords}
+        stroke={strokeColor}
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 export default function DiscoverPage() {
+  const router = useRouter();
   const client = useClient<AppClient>();
   const connected = useConnectedWallet(client);
   const deposit = useDeposit();
@@ -68,8 +107,6 @@ export default function DiscoverPage() {
 
   const [theme, setTheme] = useState<ThemeFilter>("all");
   const [sortBy, setSortBy] = useState<SortMode>("all");
-  const [selectedRange, setSelectedRange] =
-    useState<(typeof RANGES)[number]>("All");
   const [investVaultAddr, setInvestVaultAddr] = useState<string | null>(null);
   const [amountInput, setAmountInput] = useState("100");
 
@@ -164,7 +201,7 @@ export default function DiscoverPage() {
   return (
     <div className="w-full px-6 lg:px-10 pt-5 pb-16">
       {/* Theme filter pills (left) + Sort pills & Refresh (right) */}
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+      <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           {(
             [
@@ -209,8 +246,8 @@ export default function DiscoverPage() {
           })}
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[12px] text-tend-muted mr-1 hidden sm:inline">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[13px] text-tend-muted mr-1 hidden sm:inline">
             Sort:
           </span>
           {(
@@ -226,9 +263,9 @@ export default function DiscoverPage() {
                 key={tab.key}
                 type="button"
                 onClick={() => setSortBy(tab.key)}
-                className={`inline-flex items-center rounded-full px-3 py-1 text-[12px] border transition cursor-pointer ${
+                className={`inline-flex items-center rounded-full px-3.5 py-1.5 text-[13px] border transition cursor-pointer ${
                   active
-                    ? "bg-tend-chip-active border-tend-border font-medium text-tend-text"
+                    ? "bg-tend-accent border-tend-accent font-semibold text-tend-ink"
                     : "bg-tend-chip border-tend-border text-tend-muted hover:text-tend-text"
                 }`}
               >
@@ -240,7 +277,7 @@ export default function DiscoverPage() {
             type="button"
             onClick={() => refetch()}
             disabled={isFetching}
-            className="ml-1 rounded-full bg-tend-chip border border-tend-border px-3 py-1 text-[12px] font-medium text-tend-text hover:bg-tend-chip-active transition cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center rounded-full bg-tend-chip border border-tend-border px-3.5 py-1.5 text-[13px] font-medium text-tend-muted hover:text-tend-text hover:bg-tend-chip-active transition cursor-pointer disabled:opacity-50"
           >
             {isFetching ? "Refreshing…" : "Refresh"}
           </button>
@@ -266,27 +303,25 @@ export default function DiscoverPage() {
 
       {/* Loading skeletons */}
       {isLoading && (
-        <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
-          {[0, 1].map((i) => (
+        <div className="flex flex-col gap-2.5">
+          {[0, 1, 2].map((i) => (
             <TendCard
               key={i}
-              className="p-[18px] h-[396px] animate-pulse flex flex-col justify-between"
+              className="!rounded-[12px] h-[66px] px-5 animate-pulse flex items-center gap-6"
             >
-              <div className="flex gap-5 flex-1">
-                <div className="w-[205px] flex flex-col justify-between">
-                  <div className="space-y-2">
-                    <div className="h-7 w-36 rounded bg-tend-panel" />
-                    <div className="h-4 w-28 rounded bg-tend-panel" />
-                  </div>
-                  <div className="h-12 w-32 rounded bg-tend-panel" />
-                  <div className="space-y-2">
-                    <div className="h-10 w-full rounded-full bg-tend-panel" />
-                    <div className="h-10 w-full rounded-full bg-tend-panel" />
-                  </div>
-                </div>
-                <div className="flex-1 rounded-[12px] bg-tend-panel" />
+              <div className="w-[220px] space-y-1.5">
+                <div className="h-4 w-36 rounded bg-tend-panel" />
+                <div className="h-3 w-24 rounded bg-tend-panel" />
               </div>
-              <div className="mt-5 h-3.5 w-full rounded-full bg-tend-panel" />
+              <div className="hidden sm:grid flex-1 grid-cols-4 gap-2.5">
+                {[0, 1, 2, 3].map((j) => (
+                  <div
+                    key={j}
+                    className="h-10 rounded-full bg-tend-panel"
+                  />
+                ))}
+              </div>
+              <div className="h-8 w-24 rounded-full bg-tend-panel" />
             </TendCard>
           ))}
         </div>
@@ -326,155 +361,127 @@ export default function DiscoverPage() {
         </TendCard>
       )}
 
-      {/* 2-Column Live Creator 4 Vault Grid */}
+      {/* Slim Single-Line Stacked Vault Rows */}
       {!isLoading && sortedVaults.length > 0 && (
-        <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
+        <div className="flex flex-col gap-2.5">
+          {/* Column headers (desktop) */}
+          <div className="hidden lg:grid lg:grid-cols-[220px_1fr_160px_104px_88px_104px_92px] items-center gap-6 px-5 pb-1 font-ui text-[11px] uppercase tracking-wider text-tend-axis">
+            <span>Vault</span>
+            <span>Assets</span>
+            <div className="mx-auto w-[112px]">Trend</div>
+            <span className="text-right">Share price</span>
+            <span className="text-right">Return</span>
+            <span className="text-right">TVL</span>
+            <span className="text-right">Action</span>
+          </div>
+
           {sortedVaults.map((vault) => {
-            const isPositive = vault.returnPct >= 0;
+            const displayReturnPct =
+              Math.abs(vault.returnPct) < 0.05 ? 0 : vault.returnPct;
+            const isPositive = displayReturnPct >= 0;
             return (
               <TendCard
-                key={vault.address}
-                className="p-[18px] flex flex-col gap-5"
+                key={`row-${vault.address}`}
+                role="link"
+                tabIndex={0}
+                onClick={() => router.push(`/vault/${vault.address}`)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    router.push(`/vault/${vault.address}`);
+                  }
+                }}
+                className="!rounded-[12px] px-5 py-2.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[220px_1fr_160px_104px_88px_104px_92px] items-center gap-3 lg:gap-6 hover:border-tend-accent/45 hover:bg-[#21252C] transition cursor-pointer"
               >
-                <div className="flex flex-col sm:flex-row gap-5">
-                  {/* Left column */}
-                  <div className="flex sm:w-[205px] shrink-0 flex-col justify-between gap-5">
-                    <div>
-                      <div className="flex items-start justify-between gap-2">
-                        <Link
-                          href={`/vault/${vault.address}`}
-                          className="text-[28px] font-semibold text-tend-text leading-tight hover:text-tend-accent transition"
-                        >
-                          {vault.name}
-                        </Link>
-                      </div>
-                      <p className="mt-1 text-[13px] text-tend-muted">
-                        Created by{" "}
-                        <span className="font-medium text-tend-creator">
-                          {shortenAddress(vault.authority)}
-                        </span>
-                      </p>
-                      {vault.hasRemovedAsset && (
-                        <div className="mt-2">
-                          <Chip tone="warning">Contains removed asset</Chip>
-                        </div>
-                      )}
-                    </div>
-
-                    <div>
-                      <p
-                        className={`font-ui text-[44px] font-bold tracking-[-0.02em] leading-none tabular-nums ${
-                          isPositive ? "text-tend-accent" : "text-tend-warn"
-                        }`}
-                      >
-                        {isPositive ? "+" : ""}
-                        {vault.returnPct.toFixed(1)}%
-                      </p>
-                      <p className="mt-2 text-[13px] text-tend-muted">
-                        Return since launch
-                      </p>
-                    </div>
-
-                    <div className="flex flex-col gap-2">
-                      <PillButton
-                        variant="primary"
-                        size="md"
-                        fullWidth
-                        className="h-10"
-                        onClick={() => {
-                          setAmountInput("100");
-                          deposit.reset();
-                          setInvestVaultAddr(vault.address);
-                        }}
-                      >
-                        Invest
-                      </PillButton>
-                      <Link href={`/vault/${vault.address}`} className="w-full">
-                        <PillButton
-                          variant="secondary"
-                          size="md"
-                          fullWidth
-                          className="h-10"
-                        >
-                          View vault
-                        </PillButton>
-                      </Link>
-                    </div>
+                {/* Vault name + creator */}
+                <div className="min-w-0 py-1">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[16px] font-semibold text-tend-text leading-tight truncate">
+                      {vault.name}
+                    </span>
+                    {vault.hasRemovedAsset && (
+                      <span
+                        title="Contains removed asset"
+                        className="h-2 w-2 shrink-0 rounded-full bg-tend-warn"
+                      />
+                    )}
                   </div>
-
-                  {/* Right inset Performance panel */}
-                  <TendPanel className="flex-1 min-w-0 p-4 flex flex-col justify-between gap-3">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-baseline gap-5">
-                        <div>
-                          <p className="text-[20px] font-semibold tracking-[0.02em] text-tend-text tabular-nums leading-tight">
-                            {vault.sharePrice.toFixed(3)} USDC
-                          </p>
-                          <p className="text-[13px] text-tend-muted mt-0.5">
-                            Share price
-                          </p>
-                        </div>
-                        <div>
-                          <p className="text-[16px] font-semibold text-tend-text tabular-nums leading-tight">
-                            {formatTvl(vault.tvlUsdc)}
-                          </p>
-                          <p className="text-[13px] text-tend-muted mt-0.5">
-                            TVL
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-1">
-                        {RANGES.map((r) => (
-                          <button
-                            key={r}
-                            type="button"
-                            onClick={() => setSelectedRange(r)}
-                            className={`rounded-full px-2.5 py-1 text-[12px] font-medium border transition cursor-pointer ${
-                              selectedRange === r
-                                ? "bg-tend-chip-active border-tend-border text-tend-text"
-                                : "bg-tend-chip border-tend-border text-tend-muted hover:text-tend-text"
-                            }`}
-                          >
-                            {r}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    <SparklineChart
-                      points={vault.chartPoints}
-                      xLabels={X_LABELS}
-                      height={178}
-                      strokeColor={isPositive ? "#A6F26B" : "#F2C25B"}
-                    />
-                  </TendPanel>
+                  <p className="mt-0.5 text-[12px] text-tend-muted truncate">
+                    by{" "}
+                    <span className="font-medium text-tend-creator">
+                      {shortenAddress(vault.authority)}
+                    </span>
+                  </p>
                 </div>
 
-                {/* Bottom: Monotonic 20-pill allocation bar + live 4-asset legend */}
-                <div className="flex flex-col gap-3 px-1">
-                  <AllocationBar
-                    weights={vault.assets.map((a) => a.weightBps)}
-                    size="md"
-                  />
-                  <div className="flex flex-wrap items-center justify-between gap-3 text-[13px]">
-                    {vault.assets.map((asset, idx) => (
-                      <div
-                        key={asset.mint}
-                        className="inline-flex items-center gap-1.5"
-                      >
-                        <span
-                          className={`h-2 w-2 rounded-full ${TEND_ASSET_COLORS[idx]}`}
-                        />
-                        <span className="font-semibold text-tend-text">
-                          {asset.symbol}
-                        </span>
-                        <span className="text-tend-muted tabular-nums">
-                          {asset.weightPct}%
-                        </span>
-                      </div>
-                    ))}
+                {/* Full-width, full-height 4-slot rounded pill asset strip */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 w-full self-stretch">
+                  {vault.assets.map((asset) => (
+                    <span
+                      key={asset.mint}
+                      className="flex h-full items-center justify-between gap-2 rounded-full bg-tend-panel border border-tend-border/75 px-4 py-3 text-[13px] leading-none min-w-0"
+                    >
+                      <span className="font-semibold text-tend-text truncate">
+                        {asset.symbol}
+                      </span>
+                      <span className="font-medium text-tend-muted tabular-nums shrink-0">
+                        {asset.weightPct}%
+                      </span>
+                    </span>
+                  ))}
+                </div>
+
+                {/* Bare mini trend line centered between Assets & Share price, flush with TREND header */}
+                <div className="flex items-center lg:justify-center">
+                  <div className="w-[112px]">
+                    <MiniSparkline
+                      points={vault.chartPoints}
+                      strokeColor={isPositive ? "#A6F26B" : "#F2C25B"}
+                    />
                   </div>
+                </div>
+
+                {/* Share price */}
+                <div className="lg:text-right">
+                  <span className="text-[15px] font-semibold text-tend-text tabular-nums">
+                    {vault.sharePrice.toFixed(3)}
+                  </span>{" "}
+                  <span className="text-[12px] text-tend-muted">USDC</span>
+                </div>
+
+                {/* Return % */}
+                <div className="lg:text-right">
+                  <span
+                    className={`font-ui text-[15px] font-bold tabular-nums ${
+                      isPositive ? "text-tend-accent" : "text-tend-warn"
+                    }`}
+                  >
+                    {isPositive ? "+" : ""}
+                    {displayReturnPct.toFixed(1)}%
+                  </span>
+                </div>
+
+                {/* TVL */}
+                <div className="lg:text-right">
+                  <span className="text-[14px] font-medium text-tend-text tabular-nums">
+                    {formatTvl(vault.tvlUsdc)}
+                  </span>
+                </div>
+
+                {/* Quick Invest button (stops row navigation) */}
+                <div className="flex lg:justify-end">
+                  <PillButton
+                    variant="primary"
+                    size="sm"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setAmountInput("100");
+                      deposit.reset();
+                      setInvestVaultAddr(vault.address);
+                    }}
+                  >
+                    Invest
+                  </PillButton>
                 </div>
               </TendCard>
             );
