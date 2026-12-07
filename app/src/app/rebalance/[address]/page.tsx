@@ -70,7 +70,7 @@ export default function RebalanceVaultPage() {
   if (isLoading) {
     return (
       <div className="w-full max-w-[1440px] mx-auto px-6 lg:px-10 pt-6 pb-16">
-        <div className="grid grid-cols-1 lg:grid-cols-[1fr_520px] gap-5 animate-pulse">
+        <div className="grid grid-cols-1 lg:grid-cols-[1fr_420px] gap-6 animate-pulse">
           <TendCard className="h-[640px] p-6" />
           <div className="flex flex-col gap-4">
             <TendCard className="h-[340px] p-6" />
@@ -213,7 +213,7 @@ export default function RebalanceVaultPage() {
       </div>
 
       {/* Main 2-column layout (mirrors Figma Rebalance Vault 38:307) */}
-      <div className="grid grid-cols-1 lg:grid-cols-[1fr_520px] gap-5 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-[1fr_420px] gap-6 items-start">
         {/* LEFT COLUMN: Current vs New Split + Weight Sliders */}
         <TendCard className="p-6 flex flex-col gap-5">
           <div className="flex flex-wrap items-center justify-between gap-4">

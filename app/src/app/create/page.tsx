@@ -9,7 +9,6 @@ import { TendCard, TendPanel } from "@/components/ui/TendCard";
 import { PillButton } from "@/components/ui/PillButton";
 import { Chip } from "@/components/ui/Chip";
 import {
-  AllocationBar,
   TEND_ASSET_COLORS,
   TEND_ASSET_HEX,
 } from "@/components/ui/AllocationBar";
@@ -168,7 +167,6 @@ export default function CreateVaultPage() {
   const cooldownLabel = formatDurationShort(cooldownSec) || `${cooldownSec}s`;
   const perfFeeBps = config?.performanceFeeBps ?? 1000;
   const treasuryShareBps = config?.treasuryPerfShareBps ?? 2000;
-  const creatorCutPct = (10_000 - treasuryShareBps) / 100;
   const creatorEffectivePct =
     ((perfFeeBps / 100) * (10_000 - treasuryShareBps)) / 10_000;
 
@@ -245,32 +243,31 @@ export default function CreateVaultPage() {
       </div>
 
       {/* Main 2-column grid (mirrors Figma Create Vault 33:307) */}
-      <div className="grid grid-cols-1 lg:grid-cols-[1fr_520px] gap-5 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-[1fr_420px] gap-6 items-start">
         {/* LEFT COLUMN: 3-step Creator 4 builder */}
         <TendCard className="p-6 flex flex-col gap-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h1 className="text-[28px] font-semibold text-tend-text leading-tight">
-                Create a Creator 4 vault
-              </h1>
-              <p className="mt-1 text-[13px] text-tend-muted">
-                Pick 4 admin-approved Crypto or RWA assets and set their target
-                weights. Anyone can invest with Test USDC.
-              </p>
-            </div>
-            <Chip tone="dot">{selectedTokens.length} / 4 assets selected</Chip>
+          <div>
+            <h1 className="text-[28px] font-semibold text-tend-text leading-tight">
+              Create a Creator 4 vault
+            </h1>
+            <p className="mt-1 text-[13px] text-tend-muted">
+              Pick 4 approved crypto or RWA assets and set their target weights.
+            </p>
           </div>
 
           <hr className="border-tend-border/55" />
 
+          <div className="flex flex-col gap-9 pt-1">
           {/* Step 1: Vault name & thesis */}
           <div className="flex flex-col gap-3">
             {remixedFrom && (
               <div className="flex items-center justify-between gap-2 rounded-[12px] bg-tend-panel border border-tend-accent/40 px-3.5 py-2 text-[13px]">
                 <span className="text-tend-text">
-                  <span className="text-tend-accent font-semibold">↳ Remixing</span>{" "}
-                  <strong className="font-semibold">{remixedFrom.name}</strong> — swap
-                  any assets or weights below.
+                  <span className="text-tend-accent font-semibold">
+                    ↳ Remixing
+                  </span>{" "}
+                  <strong className="font-semibold">{remixedFrom.name}</strong>{" "}
+                  — swap any assets or weights below.
                 </span>
                 <button
                   type="button"
@@ -283,14 +280,9 @@ export default function CreateVaultPage() {
             )}
 
             <div className="flex flex-col gap-2">
-              <div className="flex items-center justify-between text-[13px]">
-                <span className="text-[16px] font-semibold text-tend-text">
-                  1. Vault name &amp; thesis
-                </span>
-                <span className="text-tend-muted">
-                  Shown on Discover &amp; Vault Detail
-                </span>
-              </div>
+              <span className="text-[16px] font-semibold text-tend-text">
+                1. Name &amp; thesis
+              </span>
               <TendPanel className="flex items-center justify-between px-4 py-3">
                 <input
                   type="text"
@@ -312,7 +304,7 @@ export default function CreateVaultPage() {
                   disabled={createVault.isPending}
                   value={vaultThesis}
                   onChange={(e) => setVaultThesis(e.target.value)}
-                  placeholder="Optional vault thesis — why do these 4 assets belong together?"
+                  placeholder="Optional thesis — why do these 4 assets belong together?"
                   className="w-full resize-none bg-transparent text-[13px] text-tend-text outline-none placeholder:text-tend-muted disabled:opacity-60 leading-relaxed"
                 />
                 <span className="self-end text-[11px] text-tend-axis tabular-nums">
@@ -322,16 +314,11 @@ export default function CreateVaultPage() {
             </div>
           </div>
 
-          {/* Step 2: Scalable Search Bar + 4 Selected Slots */}
+          {/* Step 2: Scalable Search Bar + 4 Compact Asset Pills */}
           <div className="flex flex-col gap-3">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
-              <span className="text-[16px] font-semibold text-tend-text">
-                2. Choose 4 approved assets
-              </span>
-              <span className="text-tend-muted">
-                Crypto, Stocks, ETFs, Commodities &amp; Treasuries
-              </span>
-            </div>
+            <span className="text-[16px] font-semibold text-tend-text">
+              2. Assets
+            </span>
 
             {assetsError ? (
               <TendPanel className="p-4 flex items-center justify-between gap-3 border-tend-warn/40">
@@ -375,8 +362,7 @@ export default function CreateVaultPage() {
                       strokeLinecap="round"
                     />
                   </svg>
-                  Search approved Crypto &amp; RWA tokens by name, ticker, or
-                  mint…
+                  Search crypto, stocks, ETFs, or commodities…
                 </span>
                 <Chip tone="active">
                   {assetsLoading
@@ -386,7 +372,7 @@ export default function CreateVaultPage() {
               </button>
             )}
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {[0, 1, 2, 3].map((slotIdx) => {
                 const token = selectedTokens[slotIdx];
                 if (!token) {
@@ -396,7 +382,7 @@ export default function CreateVaultPage() {
                       type="button"
                       disabled={assetsLoading || createVault.isPending}
                       onClick={() => setPickerOpen(true)}
-                      className="flex h-[58px] items-center justify-center rounded-[12px] bg-tend-bg border border-dashed border-tend-border text-[12px] font-medium text-tend-muted hover:border-tend-accent hover:text-tend-text transition cursor-pointer disabled:opacity-50"
+                      className="flex h-10 items-center justify-center rounded-full bg-tend-bg border border-dashed border-tend-border text-[12px] font-medium text-tend-muted hover:border-tend-accent hover:text-tend-text transition cursor-pointer disabled:opacity-50"
                     >
                       {assetsLoading ? "Loading…" : `+ Asset #${slotIdx + 1}`}
                     </button>
@@ -406,30 +392,22 @@ export default function CreateVaultPage() {
                 return (
                   <div
                     key={token.mint}
-                    className="flex items-center justify-between gap-2 rounded-[12px] bg-tend-panel border border-tend-accent px-3 py-2.5"
+                    className="flex h-10 items-center justify-between gap-2 rounded-full bg-tend-panel border border-tend-border/80 pl-3.5 pr-2 text-[13px]"
                   >
                     <div className="flex items-center gap-2 min-w-0">
                       <span
-                        className={`h-2.5 w-2.5 shrink-0 rounded-full ${TEND_ASSET_COLORS[slotIdx]}`}
+                        className={`h-2 w-2 shrink-0 rounded-full ${TEND_ASSET_COLORS[slotIdx]}`}
                       />
-                      <div className="min-w-0">
-                        <p className="flex items-center gap-1.5 text-[14px] font-semibold text-tend-text leading-tight">
-                          <span className="truncate">{token.symbol}</span>
-                          <span className="text-[11px] font-medium text-tend-accent shrink-0">
-                            #{slotIdx + 1}
-                          </span>
-                        </p>
-                        <p className="text-[11px] text-tend-muted truncate tabular-nums">
-                          {formatPriceUsd(token.priceUsdc)} · {token.category}
-                        </p>
-                      </div>
+                      <span className="font-semibold text-tend-text truncate">
+                        {token.symbol}
+                      </span>
                     </div>
                     <button
                       type="button"
                       disabled={createVault.isPending}
                       onClick={() => toggleToken(token.mint)}
                       aria-label={`Remove ${token.symbol}`}
-                      className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-tend-chip text-tend-muted hover:text-tend-text cursor-pointer disabled:opacity-40"
+                      className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-tend-muted hover:bg-tend-chip hover:text-tend-text transition cursor-pointer disabled:opacity-40"
                     >
                       ×
                     </button>
@@ -440,14 +418,14 @@ export default function CreateVaultPage() {
           </div>
 
           {/* Step 3: Set target weights */}
-          <div className="flex flex-col gap-3">
+          <div className="mt-6 flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
                 <span className="text-[16px] font-semibold text-tend-text">
-                  3. Set target weights
+                  3. Target weights
                 </span>
                 <Chip tone={totalWeight === 100 ? "accent" : "warning"}>
-                  Total: {totalWeight}% {totalWeight === 100 ? "✓" : ""}
+                  {totalWeight}% {totalWeight === 100 ? "✓" : ""}
                 </Chip>
               </div>
               <div className="flex items-center gap-1.5">
@@ -480,14 +458,11 @@ export default function CreateVaultPage() {
                     key={idx}
                     className="flex items-center gap-4 px-4 py-3"
                   >
-                    <div className="flex w-[165px] shrink-0 items-center gap-2.5 min-w-0">
-                      <span
-                        className={`h-2.5 w-2.5 shrink-0 rounded-full ${TEND_ASSET_COLORS[idx]}`}
-                      />
+                    <div className="flex w-[120px] shrink-0 flex-col min-w-0 leading-tight">
                       <span className="text-[14px] font-semibold text-tend-text truncate">
                         {token?.symbol ?? `Slot #${idx + 1}`}
                       </span>
-                      <span className="text-[12px] text-tend-muted truncate">
+                      <span className="mt-0.5 text-[11px] text-tend-muted truncate">
                         {token?.category ?? "Unassigned"}
                       </span>
                     </div>
@@ -523,132 +498,92 @@ export default function CreateVaultPage() {
               })}
             </div>
           </div>
+          </div>
         </TendCard>
 
-        {/* RIGHT COLUMN: Live Discover Preview + Creator Launch Ticket */}
-        <div className="flex flex-col gap-4">
-          <TendCard className="p-6 flex flex-col gap-4">
-            <div className="flex items-center justify-between text-[13px]">
-              <h2 className="text-[16px] font-semibold text-tend-text">
-                Live preview
-              </h2>
-              <span className="text-tend-muted">
-                How it appears on Discover
-              </span>
-            </div>
-
-            <TendPanel className="p-4 flex flex-col gap-4 rounded-[14px]">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <p className="text-[20px] font-semibold text-tend-text leading-tight">
-                    {vaultName.trim() || "Untitled Vault"}
-                  </p>
-                  <p className="mt-1 text-[13px] text-tend-muted">
-                    Created by{" "}
-                    <span className="font-medium text-tend-creator">
-                      {connected
-                        ? shortenAddress(connected.account.address)
-                        : "Your wallet"}
-                    </span>
-                  </p>
-                </div>
-                <Chip tone="active">Creator 4</Chip>
+        {/* RIGHT COLUMN: Single Sticky Launch Summary Card (mirrors Vault Detail) */}
+        <div className="lg:sticky lg:top-[104px]">
+          <TendCard className="p-5 flex flex-col gap-6">
+            {/* Compact Vault Preview */}
+            <div className="flex flex-col gap-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[12px] font-medium uppercase tracking-wider text-tend-axis font-ui">
+                  Vault summary
+                </span>
+                <span className="text-[12px] text-tend-muted">
+                  1.000 USDC launch
+                </span>
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
-                <div>
-                  <p className="text-[12px] text-tend-muted">
-                    Initial share price
-                  </p>
-                  <p className="mt-0.5 text-[15px] font-semibold text-tend-text tabular-nums">
-                    1.000 USDC
-                  </p>
-                </div>
-                <div>
-                  <p className="text-[12px] text-tend-muted">Starting TVL</p>
-                  <p className="mt-0.5 text-[15px] font-semibold text-tend-muted tabular-nums">
-                    $0 USDC
-                  </p>
-                </div>
-                <div>
-                  <p className="text-[12px] text-tend-muted">Cooldown</p>
-                  <p className="mt-0.5 text-[15px] font-semibold text-tend-text">
-                    {cooldownLabel}
-                  </p>
-                </div>
-              </div>
-
-              <AllocationBar weights={weights} size="sm" />
-
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]">
-                {[0, 1, 2, 3].map((idx) => (
-                  <span
-                    key={idx}
-                    className="inline-flex items-center gap-1.5"
-                  >
-                    <span
-                      className={`h-2 w-2 rounded-full ${TEND_ASSET_COLORS[idx]}`}
-                    />
-                    <span className="font-medium text-tend-text">
-                      {selectedTokens[idx]?.symbol ?? `#${idx + 1}`}
-                    </span>
-                    <span className="text-tend-muted tabular-nums">
-                      {weights[idx]}%
-                    </span>
+              <div>
+                <p className="text-[20px] font-semibold text-tend-text leading-tight truncate">
+                  {vaultName.trim() || "Untitled Vault"}
+                </p>
+                <p className="mt-0.5 text-[13px] text-tend-muted">
+                  by{" "}
+                  <span className="font-medium text-tend-creator">
+                    {connected
+                      ? shortenAddress(connected.account.address)
+                      : "Your wallet"}
                   </span>
-                ))}
+                </p>
+                {vaultThesis.trim() && (
+                  <p className="mt-2 text-[13px] text-tend-text/80 leading-relaxed line-clamp-2">
+                    {vaultThesis.trim()}
+                  </p>
+                )}
               </div>
-            </TendPanel>
-          </TendCard>
 
-          <TendCard className="p-6 flex flex-col gap-4">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-[16px] font-semibold text-tend-text">
-                Creator earnings &amp; deploy
-              </h2>
-              <Chip tone="accent">Thursday Payday</Chip>
-            </div>
-            <hr className="border-tend-border/55" />
-
-            <div className="flex flex-col gap-2.5">
-              <KeyValueRow
-                label="Creator profit share"
-                value={`${creatorEffectivePct.toFixed(0)}% of investor profit (${creatorCutPct.toFixed(0)}% cut)`}
-                tone="accent"
-              />
-              <KeyValueRow
-                label="Fee payouts"
-                value="Thursdays 00:00 UTC + on redeems"
-              />
-              <KeyValueRow
-                label="Share token"
-                value="Token-2022 Non-Transferable"
-              />
-              <KeyValueRow
-                label="Rebalance cooldown"
-                value={`${cooldownLabel} (starts at creation)`}
-              />
-              <KeyValueRow
-                label="Est. network rent"
-                value="~0.018 Devnet SOL (vault, mint & 6 ATAs)"
-                tone="muted"
-              />
+              {/* 2×2 rounded asset pills matching Discover */}
+              <div className="grid grid-cols-2 gap-2">
+                {[0, 1, 2, 3].map((idx) => {
+                  const tk = selectedTokens[idx];
+                  return (
+                    <div
+                      key={idx}
+                      className="flex items-center justify-between gap-2 rounded-full bg-tend-panel border border-tend-border/75 px-3.5 py-3 text-[13px] leading-none"
+                    >
+                      <span className="font-semibold text-tend-text truncate">
+                        {tk?.symbol ?? `Asset #${idx + 1}`}
+                      </span>
+                      <span className="font-medium text-tend-muted tabular-nums shrink-0">
+                        {weights[idx]}%
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
 
-            <TendPanel className="px-3.5 py-2.5 flex items-center gap-2 text-[13px]">
-              <span
-                className={`h-2 w-2 shrink-0 rounded-full ${
-                  formValid ? "bg-tend-accent" : "bg-tend-warn"
-                }`}
-              />
-              <span className="text-tend-text">
-                {formValid
-                  ? "Ready: 4 distinct approved assets · Weights total 100%"
-                  : "Pick 4 approved assets with non-zero weights totaling 100%"}
-              </span>
-            </TendPanel>
+            {/* Tight 3-row plain-English summary (matches Vault Detail Invest card) */}
+            <div className="flex flex-col gap-1.5 border-t border-tend-border/50 pt-4 text-[13px]">
+              <div className="flex items-center justify-between">
+                <span className="text-tend-muted">Creator earnings</span>
+                <span className="font-medium text-tend-accent">
+                  {creatorEffectivePct.toFixed(0)}% of investor profits
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-tend-muted">Rebalance cooldown</span>
+                <span className="font-medium text-tend-text">
+                  {cooldownLabel}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-tend-muted">Est. network rent</span>
+                <span className="text-tend-muted tabular-nums">
+                  ~0.018 SOL
+                </span>
+              </div>
+            </div>
 
+            {/* Launch CTA */}
             <div className="flex flex-col items-center gap-2.5">
+              {!formValid && (
+                <p className="w-full rounded-[10px] bg-tend-warn-bg/60 border border-tend-warn/30 px-3 py-2 text-[12px] text-tend-warn text-center">
+                  Pick 4 assets with non-zero weights totaling 100%
+                </p>
+              )}
               <PillButton
                 variant="primary"
                 size="md"
@@ -668,7 +603,7 @@ export default function CreateVaultPage() {
                 onDismiss={() => createVault.reset()}
               />
               <p className="text-[12px] text-tend-muted">
-                Publishes immediately to Discover on Solana Devnet
+                Publishes immediately · Thursday Payday fees
               </p>
             </div>
           </TendCard>

@@ -186,13 +186,13 @@ function NavLinksList({ pathname }: { pathname: string | null }) {
 
 function NavbarFrame({ pathname }: { pathname: string | null }) {
   const client = useClient<AppClient>();
-  const isDiscover = pathname === "/";
+  const hasPurpleHero = pathname === "/" || pathname === "/portfolio";
 
   return (
     <header
       className="sticky top-0 z-40 w-full backdrop-blur-md"
       style={{
-        background: isDiscover
+        background: hasPurpleHero
           ? "#211B24"
           : "linear-gradient(180deg, rgba(83, 49, 74, 0.30) 0%, rgba(19, 21, 25, 0.88) 100%)",
       }}
