@@ -242,7 +242,6 @@ function NavbarWithPathname() {
 
 /**
  * Global top navigation bar mirroring Figma `Tend/Navbar` (50:599).
- * Shifts cleanly left of the full-height docked right sidebar on Vault Detail.
  */
 export function Navbar() {
   return (

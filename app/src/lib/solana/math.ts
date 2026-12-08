@@ -70,11 +70,6 @@ export function calcDepositFee(
   return { depositFee, netDeposit };
 }
 
-/** Target USDC slice for a single asset: `floor(totalUsdc * weightBps / 10_000)`. */
-export function weightSliceFloor(totalUsdc: bigint, weightBps: number): bigint {
-  return mulDivFloor(totalUsdc, BigInt(weightBps), BPS_DENOM);
-}
-
 /**
  * Expected shares minted for a deposit using `H-1` virtual offsets.
  * Mirrors `math::calc_shares_to_mint` (`REQ-16`, `REQ-17`).

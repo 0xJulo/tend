@@ -634,7 +634,7 @@ export function useRebalance() {
   const queryClient = useQueryClient();
 
   return useMutation<RebalanceResult, unknown, RebalanceParams>({
-    mutationFn: async ({ vault, newWeightsBps, config }) => {
+    mutationFn: async ({ vault, newWeightsBps }) => {
       const connected = client.wallet.getState().connected;
       if (!connected || !connected.signer) {
         throw new Error("Connect the vault creator wallet to rebalance.");

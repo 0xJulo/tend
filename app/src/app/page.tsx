@@ -11,6 +11,7 @@ import { TEND_ASSET_COLORS } from "@/components/ui/AllocationBar";
 import { ModalHeader } from "@/components/ui/ModalHeader";
 import { KeyValueRow } from "@/components/ui/KeyValueRow";
 import { TxBanner } from "@/components/ui/TxBanner";
+import { HeroPaydayChart } from "@/components/ui/HeroPaydayChart";
 import type { AppClient } from "@/lib/solana/client";
 import {
   useConfig,
@@ -199,62 +200,76 @@ export default function DiscoverPage() {
     <div className="w-full">
       {/* Full-width subtle purple intro band blended seamlessly with navbar */}
       <section className="w-full bg-[#211B24] border-b border-white/[0.06]">
-        <div className="w-full max-w-[1440px] mx-auto px-6 lg:px-10 pt-7 pb-12">
-          <div>
-            <h1 className="text-[26px] sm:text-[30px] font-semibold tracking-tight text-tend-text leading-tight">
-              Invest in creator-built 4-asset portfolios.
-            </h1>
-            <p className="mt-1.5 text-[14px] text-tend-muted max-w-2xl leading-relaxed">
-              Back crypto, stock, and RWA baskets managed on Solana — or launch
-              and remix your own.
-            </p>
-          </div>
-
-          <div className="mt-5 rounded-[12px] bg-tend-card/75 border border-white/[0.08] grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-white/[0.08]">
-            <div className="px-5 py-4">
-              <div className="flex items-center gap-2">
-                <span className="text-[12px] font-semibold text-tend-accent tabular-nums">
-                  01
-                </span>
-                <h2 className="text-[16px] font-semibold text-tend-text">
-                  Creator 4 baskets
-                </h2>
-              </div>
-              <p className="mt-1.5 text-[13px] text-tend-muted leading-[1.4]">
-                Four approved crypto, stock, or commodity assets weighted and
-                rebalanced by a creator.
+        <div className="w-full max-w-[1440px] mx-auto px-6 lg:px-10 pt-12 pb-20">
+          <div className="grid grid-cols-1 lg:grid-cols-[1fr_540px] gap-8 items-center">
+            {/* Left: Pitch + 2-sided value loop + Creator CTA */}
+            <div className="flex flex-col items-start">
+              <h1 className="text-[28px] sm:text-[34px] font-semibold tracking-tight text-tend-text leading-[1.15]">
+                Invest in creator-built 4-asset portfolios.
+              </h1>
+              <p className="mt-3 text-[15px] text-tend-muted max-w-xl leading-relaxed">
+                Back crypto, stock, and RWA baskets on Solana in one click — or
+                launch your own vault and earn{" "}
+                <span className="text-tend-text font-medium">
+                  8% of your investors&apos; new profits
+                </span>{" "}
+                every Thursday.
               </p>
+
+              <div className="mt-5 flex flex-col gap-2.5 text-[15px] text-tend-muted leading-relaxed">
+                <div className="flex items-baseline gap-2.5">
+                  <span className="text-[13px] font-semibold text-tend-accent tabular-nums">
+                    01
+                  </span>
+                  <span>
+                    <strong className="font-medium text-tend-text">
+                      Creator 4 baskets:
+                    </strong>{" "}
+                    Four approved crypto, stock, or commodity assets rebalanced
+                    on-chain.
+                  </span>
+                </div>
+                <div className="flex items-baseline gap-2.5">
+                  <span className="text-[13px] font-semibold text-tend-accent tabular-nums">
+                    02
+                  </span>
+                  <span>
+                    <strong className="font-medium text-tend-text">
+                      One-click deposit &amp; exit:
+                    </strong>{" "}
+                    Deposit USDC to split across all 4 assets; redeem in cash or
+                    tokens anytime.
+                  </span>
+                </div>
+                <div className="flex items-baseline gap-2.5">
+                  <span className="text-[13px] font-semibold text-tend-accent tabular-nums">
+                    03
+                  </span>
+                  <span>
+                    <strong className="font-medium text-tend-text">
+                      Win-only creator paydays:
+                    </strong>{" "}
+                    10% fee only above each investor&apos;s High-Water Mark —
+                    80% goes straight to the creator in shares.
+                  </span>
+                </div>
+              </div>
+
+              <div className="mt-6 flex flex-wrap items-center gap-3">
+                <Link href="/create">
+                  <PillButton
+                    variant="secondary"
+                    size="md"
+                    className="border-tend-accent/60 text-tend-accent hover:bg-tend-accent/10"
+                  >
+                    Create a vault
+                  </PillButton>
+                </Link>
+              </div>
             </div>
 
-            <div className="px-5 py-4">
-              <div className="flex items-center gap-2">
-                <span className="text-[12px] font-semibold text-tend-accent tabular-nums">
-                  02
-                </span>
-                <h2 className="text-[16px] font-semibold text-tend-text">
-                  One-click deposit &amp; exit
-                </h2>
-              </div>
-              <p className="mt-1.5 text-[13px] text-tend-muted leading-[1.4]">
-                Deposit USDC to split across all 4 assets automatically. Redeem
-                in cash or the 4 tokens anytime.
-              </p>
-            </div>
-
-            <div className="px-5 py-4">
-              <div className="flex items-center gap-2">
-                <span className="text-[12px] font-semibold text-tend-accent tabular-nums">
-                  03
-                </span>
-                <h2 className="text-[16px] font-semibold text-tend-text">
-                  High-Water Mark fees
-                </h2>
-              </div>
-              <p className="mt-1.5 text-[13px] text-tend-muted leading-[1.4]">
-                Pay a 10% performance fee only on new profits above your
-                personal peak, settled every Thursday.
-              </p>
-            </div>
+            {/* Right: Interactive Recharts HWM & Thursday Payday graphic */}
+            <HeroPaydayChart />
           </div>
         </div>
       </section>

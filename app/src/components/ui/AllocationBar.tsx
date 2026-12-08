@@ -31,7 +31,7 @@ function weightsTo20Pills(weights: readonly number[]): number[] {
 
   const exact = weights.map((w) => (Math.max(0, w) / total) * 20);
   const floors = exact.map((v) => Math.floor(v));
-  let remainder = 20 - floors.reduce((a, b) => a + b, 0);
+  const remainder = 20 - floors.reduce((a, b) => a + b, 0);
 
   const order = exact
     .map((v, i) => ({ i, frac: v - floors[i] }))
