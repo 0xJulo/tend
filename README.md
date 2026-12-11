@@ -48,6 +48,84 @@ Built with **Next.js 16 (App Router + Turbopack)**, **React 19**, **Tailwind CSS
 
 ---
 
+## Program Specifications & Architecture
+
+### System Architecture
+
+```mermaid
+flowchart LR
+    U["Investor / Creator / Keeper"] --> UI["Next.js 16 App (app/)<br/>Wallet Standard + @solana/kit v8 + Codama"]
+    UI -->|"Signed Devnet Txs"| P["Tend Anchor Program<br/>7NW4YgCr...p5r7"]
+
+    subgraph State["On-Chain Program State (PDAs)"]
+        CFG["Config<br/>['config']"]
+        AA["ApprovedAsset x14<br/>['asset', mint]"]
+        MP["MockPrice x14<br/>['price', mint]"]
+        V["Vault (Creator 4)<br/>['vault', creator, vault_id]"]
+        UP["UserPosition<br/>['position', vault, user]"]
+    end
+
+    subgraph Tokens["SPL & Token-2022 Accounts"]
+        SM["Token-2022 share_mint<br/>['shares', vault]<br/>NonTransferable + PermanentDelegate"]
+        VA["4x Vault Asset ATAs<br/>(SPL Token)"]
+        RES["Reserve PDA<br/>['reserve']<br/>tendUSDC + 14 Asset ATAs"]
+    end
+
+    P --> CFG
+    P --> AA
+    P --> MP
+    P --> V
+    P --> UP
+    P --> SM
+    P --> VA
+    P <-->|"Atomic Devnet Swaps"| RES
+```
+
+### Core Value & Fee Flows (Deposit, Redeem & Thursday Payday)
+
+```mermaid
+sequenceDiagram
+    participant U as Investor
+    participant T as Tend Program
+    participant R as Reserve PDA
+    participant V as Vault PDA (4 ATAs)
+    participant S as Token-2022 Share Mint
+
+    Note over U,S: 1. Deposit (IX-04)
+    U->>T: deposit(amount, min_shares_out)
+    T->>T: Split deposit_fee (to Treasury) + net_deposit
+    T->>R: Transfer net_deposit tendUSDC
+    R->>V: Transfer 4 weighted basket tokens
+    T->>S: Mint shares to Investor + update UserPosition HWM
+
+    Note over U,S: 2. Thursday 00:00 UTC Payday (IX-11, Permissionless)
+    U->>T: settle_position() [any keeper/caller]
+    T->>V: Read 4 vault balances + MockPrice (no assets move!)
+    T->>S: Permanent Delegate burns fee_shares from Investor
+    T->>S: Mint exact fee_shares to Creator (80%) & Treasury (20%)
+    T->>T: Raise UserPosition.high_water_mark & last_settled_epoch
+
+    Note over U,S: 3. Redeem Cash / Tokens (IX-06 / IX-07)
+    U->>T: redeem_cash(shares) or redeem_tokens(shares)
+    T->>S: Burn shares + mint any profit fee_shares
+    V->>R: (Cash) Swap net slice -> Reserve pays tendUSDC to Investor
+    V->>U: (Tokens) Send pro-rata slice of 4 tokens directly
+```
+
+### On-Chain Accounts & PDA Specifications
+
+| Account | PDA Seeds | Owner / Type | Purpose |
+| --- | --- | --- | --- |
+| **`Config`** | `["config"]` | Tend Program | Global settings: `admin`, `usdc_mint`, `treasury`, `cooldown` (max 30d), `deposit_fee_bps` (max 10%), `performance_fee_bps` (max 50%), `treasury_perf_share_bps`. |
+| **`ApprovedAsset`** | `["asset", mint]` | Tend Program | Allowlist entry storing `mint`, `price_feed`, `decimals` (max 12), and `active` flag. |
+| **`MockPrice`** | `["price", mint]` | Tend Program | Devnet oracle stand-in storing 6-decimal USDC price per whole token (`price > 0`). |
+| **`Vault`** | `["vault", creator, vault_id]` | Tend Program | Creator 4 vault storing `authority`, `deposit_mint`, `share_mint`, `assets` (`[AssetWeight; 4]` summing to `10,000` bps), and `last_rebalance` timestamp. |
+| **`share_mint`** | `["shares", vault]` | Token-2022 | 6-decimal vault share mint with `NonTransferable` + `PermanentDelegate = vault` PDA. |
+| **`UserPosition`** | `["position", vault, user]` | Tend Program | Tracks an investor's personal weighted-average `high_water_mark` and `last_settled_epoch` (Thursday UTC week). |
+| **`Reserve`** | `["reserve"]` | Data-less PDA | Owns devnet liquidity ATAs (`tendUSDC` + 14 approved assets) and signs atomic swaps. |
+
+---
+
 ## Program Overview (11 Instructions)
 
 ### Admin Instructions (`programs/tend/src/instructions/admin/`)
@@ -106,7 +184,24 @@ cargo test
 
 # 3. Run the same Clippy static check used in GitHub CI
 cargo clippy --lib -- -D warnings -A clippy::chunks_exact_to_as_chunks
+
+# 4. Run the live Solana Devnet integration test suite (8 end-to-end tests)
+cd scripts && npm run test:devnet
 ```
+
+### Passing Test Results
+
+#### Live Solana Devnet Integration Tests (`8 / 8 passing`)
+![Live Solana Devnet Integration Tests](./assets/tests-devnet.png)
+
+<details>
+<summary><strong>LiteSVM Unit, Integration, Red-Team & Stateful Fuzz Tests (<code>59 / 59 passing</code>)</strong></summary>
+
+![Cargo Test — Math & Admin](./assets/tests-cargo-1.jpg)
+![Cargo Test — Deposit, Fuzz & Rebalance](./assets/tests-cargo-2.jpg)
+![Cargo Test — Redeem, Settle & Vault](./assets/tests-cargo-3.jpg)
+
+</details>
 
 ### Web Frontend (`app/`)
 **Prerequisites:** Bun `1.3+` (or Node.js `24+`).

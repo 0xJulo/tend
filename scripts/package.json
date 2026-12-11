@@ -8,7 +8,8 @@
     "seed:rwa": "tsx seed-rwa-and-metadata.ts",
     "faucet": "tsx faucet.ts",
     "settle": "tsx settle.ts",
-    "price": "tsx set-price.ts"
+    "price": "tsx set-price.ts",
+    "test:devnet": "tsx test-devnet.ts"
   },
   "dependencies": {
     "@coral-xyz/anchor": "0.32.1",
